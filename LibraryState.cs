@@ -70,6 +70,7 @@ public sealed class LibraryState
     public double Volume { get; set; } = .65;
     public string Theme { get; set; } = "Аметист";
     public bool AutoAccent { get; set; } = true;
+    public int AccentStrength {get;set;}=1;
     public bool Animations { get; set; } = true;
     public bool Visualizer { get; set; } = true;
     public bool LightTheme {get;set;}

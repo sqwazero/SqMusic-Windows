@@ -39,20 +39,28 @@ public static class ThemeService
         catch{return fallback;}
     }
     public static Color Accent(Color seed)=>Blend(seed,Colors.White,.36);
-    public static void Apply(string? theme,BitmapSource? artwork,bool auto,bool light=false)
+    private static double Luminance(Color color)
+    {
+        double Linear(byte v){double c=v/255.0;return c<=.04045?c/12.92:Math.Pow((c+.055)/1.055,2.4);}
+        return .2126*Linear(color.R)+.7152*Linear(color.G)+.0722*Linear(color.B);
+    }
+    internal static double Contrast(Color a,Color b){double x=Luminance(a),y=Luminance(b);return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
+    internal static Color AccentInk(Color accent)=>Contrast(accent,Colors.White)>Contrast(accent,Color.FromRgb(18,16,24))?Colors.White:Color.FromRgb(18,16,24);
+    internal static Color SurfaceSeed(Color seed,int strength)=>Blend(Color.FromRgb(113,111,135),seed,strength switch{0=>.12,2=>.72,_=>.34});
+    public static void Apply(string? theme,BitmapSource? artwork,bool auto,bool light=false,int strength=1)
     {
         var seed=Preset(theme);if(auto)seed=ArtworkColor(artwork,seed);
         var accent=light?Blend(seed,Colors.Black,.27):Accent(seed);var baseColor=light?Color.FromRgb(245,245,249):Color.FromRgb(14,15,19);
-        var surface=Blend(baseColor,seed,.045);
+        var surfaceSeed=SurfaceSeed(seed,strength);double wash=strength==2?1:strength==0 ? .48 : .68;var surface=Blend(baseColor,surfaceSeed,.045);
         var resources=Application.Current.Resources;
         void Brush(string key,Color c)=>resources[key]=new SolidColorBrush(c);
         Brush("Ink",light?Color.FromRgb(27,29,39):Color.FromRgb(245,244,252));Brush("Muted",light?Color.FromRgb(84,86,101):Color.FromRgb(162,160,178));
-        Brush("Accent",accent);Brush("AccentText",light?Colors.White:Color.FromRgb(18,16,24));Brush("Base",baseColor);Brush("Panel",surface);
-        Brush("Raised",Blend(baseColor,seed,.13));Brush("Input",Blend(baseColor,seed,.09));Brush("Edge",Blend(baseColor,light?Colors.Black:Colors.White,.15));Brush("Selection",Blend(baseColor,seed,.24));Brush("Hover",Blend(baseColor,seed,.13));Brush("Cover",Blend(baseColor,seed,light ? .15:.39));
-        resources["Ambient"]=new LinearGradientBrush(Blend(baseColor,seed,light ? .10:.19),baseColor,115);
-        resources["FeatureGradient"]=new LinearGradientBrush(Blend(baseColor,seed,light ? .15:.39),Blend(baseColor,seed,.14),10);
-        resources["PanelGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.085),surface,105);
-        resources["FocusGradient"]=new LinearGradientBrush(Blend(baseColor,seed,light ? .12:.29),baseColor,112);
-        resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,seed,light ? .29:.65),Blend(baseColor,seed,light ? .10:.19),45);
+        Brush("Accent",accent);Brush("AccentText",AccentInk(accent));Brush("Base",baseColor);Brush("Panel",surface);
+        Brush("Raised",Blend(baseColor,surfaceSeed,.13*wash));Brush("Input",Blend(baseColor,surfaceSeed,.09*wash));Brush("Edge",Blend(baseColor,light?Colors.Black:Colors.White,.15));Brush("Selection",Blend(baseColor,surfaceSeed,.24*wash));Brush("Hover",Blend(baseColor,surfaceSeed,.13*wash));Brush("Cover",Blend(baseColor,surfaceSeed,(light ? .15:.39)*wash));
+        resources["Ambient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),baseColor,115);
+        resources["FeatureGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .15:.39)*wash),Blend(baseColor,surfaceSeed,.14*wash),10);
+        resources["PanelGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,.085*wash),surface,105);
+        resources["FocusGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .12:.29)*wash),baseColor,112);
+        resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .29:.65)*wash),Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),45);
     }
 }

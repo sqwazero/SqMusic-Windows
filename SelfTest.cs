@@ -157,6 +157,15 @@ internal static class SelfTest
             string sub=Path.Combine(folder6,"sub");Directory.CreateDirectory(sub);File.WriteAllBytes(Path.Combine(folder6,"one.mp3"),[1]);File.WriteAllBytes(Path.Combine(sub,"two.mp3"),[1]);File.WriteAllBytes(Path.Combine(sub,".sqmusic-temp.mp3"),[1]);
             Check(LibraryTools.Scan([folder6],false).Length==1&&LibraryTools.Scan([folder6],true).Length==2,"Recursive and top-level scans skip editor temporary files");
         }finally{Directory.Delete(folder6,true);}
+        var fit=WindowBounds.Fit(new System.Windows.Rect(30,0,1220,760),new System.Windows.Rect(0,0,1280,690),880,540);
+        Check(fit.Width==1220&&fit.Height==690&&fit.Bottom==690,"1280x720 work area keeps controls above taskbar");
+        var secondary=WindowBounds.ApplyWorkArea(default,new WindowBounds.RectI{Left=-1920,Top=0,Right=0,Bottom=1080},new WindowBounds.RectI{Left=-1880,Top=0,Right=0,Bottom=1040});
+        Check(secondary.MaxPosition.X==40&&secondary.MaxPosition.Y==0&&secondary.MaxSize.X==1880&&secondary.MaxSize.Y==1040,"Maximized bounds respect secondary monitor and taskbar");
+        var small=WindowBounds.Fit(new System.Windows.Rect(200,20,1220,760),new System.Windows.Rect(0,0,800,540),880,540);
+        Check(small.Width==800&&small.Height==540&&small.Left==0&&small.Top==0,"Work area fits screens smaller than default minimum");
+        var warm=System.Windows.Media.Color.FromRgb(170,70,20);var neutral=ThemeService.SurfaceSeed(warm,0);var vivid=ThemeService.SurfaceSeed(warm,2);
+        Check(neutral.R-neutral.B<vivid.R-vivid.B,"Neutral background reduces warm artwork tint");
+        Check(ThemeService.Contrast(ThemeService.Accent(warm),ThemeService.AccentInk(ThemeService.Accent(warm)))>=4.5,"Accent label has sufficient contrast");
         File.WriteAllLines(path,passed);
     }
 }
