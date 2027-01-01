@@ -8,8 +8,8 @@
     <Image Source="Assets/SqMusic.png" Width="34" Height="34" Margin="0,0,10,0"/>
     <TextBlock Text="Sq Music" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
    </StackPanel>
-   <Grid Grid.Column="1" x:Name="SearchHost" Margin="10,0,18,0" MaxWidth="440" HorizontalAlignment="Stretch" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-    <TextBox x:Name="SearchBox" Padding="38,11,36,11" TextChanged="Search_Changed" ToolTip="Поиск по медиатеке (Ctrl+F)"/>
+   <Grid Grid.Column="1" x:Name="SearchHost" Margin="10,0,18,0" Height="40" MaxWidth="440" HorizontalAlignment="Stretch" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+    <TextBox x:Name="SearchBox" Padding="38,10,36,8" TextChanged="Search_Changed" ToolTip="Поиск по медиатеке (Ctrl+F)"/>
     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="13,0" IsHitTestVisible="False"/>
     <TextBlock x:Name="SearchHint" Text="Найти трек, исполнителя…" Foreground="{DynamicResource Muted}" Margin="38,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
     <Button x:Name="ClearSearchButton" Style="{StaticResource GlyphButton}" Content="&#xE711;" ToolTip="Очистить поиск" Click="ClearSearch_Click" HorizontalAlignment="Right" Padding="5" Margin="3,0,6,0"/>
@@ -27,7 +27,7 @@
   <Grid Grid.Row="1" x:Name="Workspace">
    <Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftColumn" Width="176"/><ColumnDefinition Width="*"/><ColumnDefinition x:Name="RightColumn" Width="250"/></Grid.ColumnDefinitions>
    <Border x:Name="Sidebar" Background="Transparent" Padding="2,10,8,4" Margin="0,0,10,10">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+    <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
      <StackPanel>
       <TextBlock Text="Коллекция" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="12,5,0,4"/>
       <Button x:Name="HomeNav" Style="{StaticResource Nav}" Click="Home_Click"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" FontSize="15" Width="25" VerticalAlignment="Center"/><TextBlock Text="Главная"/></StackPanel></Button>
@@ -43,9 +43,14 @@
       <TextBox x:Name="PlaylistName" Margin="6,0,6,6" Height="33" Visibility="Collapsed" ToolTip="Название плейлиста; Enter — создать" KeyDown="PlaylistName_KeyDown"/>
      </StackPanel>
      <ListBox x:Name="PlaylistList" SelectionChanged="Playlist_Changed" PreviewMouseRightButtonDown="Playlist_RightClick" Margin="3,0,3,8" MaxHeight="145"><ListBox.ContextMenu><ContextMenu><MenuItem Header="Переименовать" Click="RenamePlaylist_Click"/><MenuItem Header="Создать копию" Click="DuplicatePlaylist_Click"/><MenuItem Header="Экспорт M3U8" Click="ExportPlaylist_Click"/><MenuItem Header="Удалить плейлист" Click="DeletePlaylist_Click"/></ContextMenu></ListBox.ContextMenu></ListBox>
-     <StackPanel><Border Height="1" Background="{DynamicResource Edge}" Margin="10,7"/><Button Style="{StaticResource Nav}" Content="＋  Файлы" Click="Add_Click"/><Button Style="{StaticResource Nav}" Content="＋  Папка" Click="Folder_Click"/><Button Style="{StaticResource Nav}" Content="Инструменты" Click="Tools_Click"/><Button Style="{StaticResource Nav}" Content="Импорт плейлиста" Click="ImportPlaylist_Click" FontSize="12"/></StackPanel>
-
     </StackPanel></ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="3,0,3,0"><Border Height="1" Background="{DynamicResource Edge}" Margin="2,6,2,6"/>
+     <UniformGrid Columns="2" Rows="2">
+      <Button Content="＋ Файлы" Click="Add_Click" Padding="4,7" FontSize="11" Margin="2"/>
+      <Button Content="＋ Папка" Click="Folder_Click" Padding="4,7" FontSize="11" Margin="2"/>
+      <Button Content="Инструменты" Click="Tools_Click" Padding="4,7" FontSize="10" Margin="2"/>
+      <Button Content="Импорт" ToolTip="Импорт плейлиста" Click="ImportPlaylist_Click" Padding="4,7" FontSize="11" Margin="2"/>
+     </UniformGrid></StackPanel></Grid>
    </Border>
    <Border Grid.Column="1" CornerRadius="22" Margin="0,0,10,10" Padding="20,16,20,12" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
     

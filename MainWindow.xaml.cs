@@ -203,7 +203,7 @@ public partial class MainWindow : Window
     private void UpdateResponsiveLayout()
     {
         if(!ready)return;
-        bool show=!rightHidden&&ActualWidth>=1100&&ActualHeight>=650;
+        bool show=!rightHidden&&ActualWidth>=1030&&ActualHeight>=650;
         RightPanel.Visibility=show?Visibility.Visible:Visibility.Collapsed;
         RightColumn.Width=new GridLength(show?250:0);
         bool shortWindow=ActualHeight<650;
@@ -212,7 +212,7 @@ public partial class MainWindow : Window
     }
     private void ToggleRight_Click(object s,RoutedEventArgs e)
     {
-        if(ActualWidth<1100||ActualHeight<650){if(!focusMode)Focus_Click(s,e);return;}
+        if(ActualWidth<1030||ActualHeight<650){if(!focusMode)Focus_Click(s,e);return;}
         rightHidden=!rightHidden;UpdateResponsiveLayout();
     }
     private void Spotlight_Click(object s,RoutedEventArgs e)
