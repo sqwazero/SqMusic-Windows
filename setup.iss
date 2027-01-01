@@ -1,7 +1,7 @@
 [Setup]
 AppId={{3B3E8DDA-934B-49BA-B603-A10AC17A2E49}
 AppName=Sq Music
-AppVersion=2.1.0
+AppVersion=3.0.0
 AppPublisher=Sq Music
 DefaultDirName={localappdata}\Programs\Sq Music
 DefaultGroupName=Sq Music
@@ -10,7 +10,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.19041
 OutputDir=dist
-OutputBaseFilename=SqMusic-Setup-2.1.0
+OutputBaseFilename=SqMusic-Setup-3.0.0
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern

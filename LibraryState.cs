@@ -17,6 +17,8 @@ public sealed class Track
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Radio { get; set; }
     public static bool IsRemotePath(string path)=>Uri.TryCreate(path,UriKind.Absolute,out var uri)&&!uri.IsFile;
     public int PlayCount { get; set; }
+    public double Bpm {get;set;}
+    public long BpmStamp {get;set;}
     public DateTime AddedAt {get;set;}
     public long MetadataStamp {get;set;}
     public bool CustomMetadata {get;set;}
@@ -44,6 +46,7 @@ public sealed class Playlist
     public List<string> Paths { get; set; } = [];
     public override string ToString() => Name;
 }
+public sealed record EqPreset(string Name,float[] Gains);
 public sealed record HistoryEntry(string Path,DateTime PlayedAt);
 public sealed class LibraryState
 {
@@ -76,6 +79,14 @@ public sealed class LibraryState
     public bool Gapless {get;set;}
     public bool Economy {get;set;}
     public string SortMode {get;set;}="default";
+    public bool UseWasapi {get;set;}
+    public string WasapiDeviceId {get;set;}="";
+    public double Speed {get;set;}=1;
+    public float Balance {get;set;}
+    public bool AnalyzeBpm {get;set;}
+    public bool MiniGlass {get;set;}
+    public bool WaveOnHome {get;set;}
+    public List<EqPreset> EqPresets {get;set;}=[];
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
     public int RemoveStreamingEntries()
     {

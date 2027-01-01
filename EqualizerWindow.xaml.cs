@@ -6,9 +6,11 @@ public partial class EqualizerWindow : Window
     private readonly Slider[] sliders=new Slider[10];
     private readonly Action<float[],float,bool,int> changed;
     private bool ready;
-    public EqualizerWindow(float[] gains,float bass,bool normalize,int fade,Action<float[],float,bool,int> changed)
+    private readonly List<EqPreset> presets;
+    private readonly Action persist;
+    public EqualizerWindow(float[] gains,float bass,bool normalize,int fade,Action<float[],float,bool,int> changed,List<EqPreset>? presets=null,Action? persist=null)
     {
-        this.changed=changed;InitializeComponent();gains=Equalizer.UpgradeGains(gains);
+        this.changed=changed;this.presets=presets??[];this.persist=persist??(()=>{});InitializeComponent();Presets.ItemsSource=this.presets;gains=Equalizer.UpgradeGains(gains);
         for(int i=0;i<sliders.Length;i++)
         {
             var row=new Grid{Margin=new Thickness(0,0,12,10)};
@@ -33,5 +35,13 @@ public partial class EqualizerWindow : Window
     private void Rock_Click(object s,RoutedEventArgs e)=>Apply([4,3,2,0,-2,-1,1,3,4,3]);
     private void Pop_Click(object s,RoutedEventArgs e)=>Apply([-1,1,3,2,0,1,3,2,0,-1]);
     private void Reset_Click(object s,RoutedEventArgs e)=>Apply(new float[10]);
+    private void Preset_Changed(object s,SelectionChangedEventArgs e){if(ready&&Presets.SelectedItem is EqPreset preset)Apply(Equalizer.UpgradeGains(preset.Gains));}
+    private void SavePreset_Click(object s,RoutedEventArgs e)
+    {
+        var dialog=new NameWindow("Название пресета","Мой звук"){Owner=this};if(dialog.ShowDialog()!=true)return;
+        var old=presets.FirstOrDefault(p=>StringComparer.OrdinalIgnoreCase.Equals(p.Name,dialog.Result));if(old!=null)presets.Remove(old);
+        var preset=new EqPreset(dialog.Result,sliders.Select(x=>(float)x.Value).ToArray());presets.Add(preset);Presets.ItemsSource=null;Presets.ItemsSource=presets;Presets.SelectedItem=preset;persist();
+    }
+    private void DeletePreset_Click(object s,RoutedEventArgs e){if(Presets.SelectedItem is EqPreset p){presets.Remove(p);Presets.ItemsSource=null;Presets.ItemsSource=presets;persist();}}
     private void Done_Click(object s,RoutedEventArgs e)=>Close();
 }

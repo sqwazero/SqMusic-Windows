@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using NAudio.Wave;
+using NAudio.CoreAudioApi;
 namespace SqMusic;
 public partial class SettingsWindow:Window
 {
@@ -20,11 +21,26 @@ public partial class SettingsWindow:Window
         Light.IsChecked=state.LightTheme;Auto.IsChecked=state.AutoAccent;Animations.IsChecked=state.Animations;Spectrum.IsChecked=state.Visualizer;
         VisualStyle.SelectedIndex=state.SpectrumStyle switch{"Линия"=>1,"Точки"=>2,_=>0};
         folders=new(state.MusicFolders);Folders.ItemsSource=folders;AutoScan.IsChecked=state.AutoScan;
-        var devices=new List<DeviceItem>{new("","Устройство Windows по умолчанию")};
-        try{for(int i=0;i<WaveOut.DeviceCount;i++){var name=WaveOut.GetCapabilities(i).ProductName;devices.Add(new(name,name));}}catch{}
-        Devices.ItemsSource=devices;Devices.SelectedItem=devices.FirstOrDefault(x=>x.Name==state.DeviceName)??devices[0];
+        MiniGlass.IsChecked=state.MiniGlass;WaveOnHome.IsChecked=state.WaveOnHome;AutoBpm.IsChecked=state.AnalyzeBpm;
+        Balance.Value=Math.Clamp(state.Balance,-1,1);Speed.SelectedIndex=state.Speed switch{.75=>0,1.25=>2,1.5=>3,2=>4,_=>1};
+        Engine.SelectedIndex=state.UseWasapi?1:0;LoadDevices();
         Latency.SelectedIndex=state.AudioLatency switch{80=>0,300=>2,_=>1};Gapless.IsChecked=state.Gapless;
         Tray.IsChecked=state.TrayOnClose;Keys.IsChecked=state.GlobalKeys;MediaKeys.IsChecked=state.MediaKeys;Economy.IsChecked=state.Economy;
+    }
+    private void Engine_Changed(object s,SelectionChangedEventArgs e){if(Devices!=null)LoadDevices();}
+    private void LoadDevices()
+    {
+        bool wasapi=Engine.SelectedIndex==1;var devices=new List<DeviceItem>{new("","Устройство Windows по умолчанию")};
+        try
+        {
+            if(wasapi)
+            {
+                using var enumerator=new MMDeviceEnumerator();
+                foreach(var endpoint in enumerator.EnumerateAudioEndPoints(DataFlow.Render,DeviceState.Active)){devices.Add(new(endpoint.ID,endpoint.FriendlyName));endpoint.Dispose();}
+            }
+            else for(int i=0;i<WaveOut.DeviceCount;i++){var name=WaveOut.GetCapabilities(i).ProductName;devices.Add(new(name,name));}
+        }catch{}
+        Devices.ItemsSource=devices;Devices.SelectedItem=devices.FirstOrDefault(x=>x.Name==(wasapi?state.WasapiDeviceId:state.DeviceName))??devices[0];
     }
     private void AddFolder_Click(object s,RoutedEventArgs e)
     {
@@ -39,7 +55,8 @@ public partial class SettingsWindow:Window
     {
         state.Theme=(Themes.SelectedItem as ThemeItem)?.Name??"Аметист";state.LightTheme=Light.IsChecked==true;state.AutoAccent=Auto.IsChecked==true;state.Animations=Animations.IsChecked==true;state.Visualizer=Spectrum.IsChecked==true;
         state.SpectrumStyle=(VisualStyle.SelectedItem as ComboBoxItem)?.Content?.ToString()??"Полосы";
-        state.MusicFolders=folders.ToList();state.AutoScan=AutoScan.IsChecked==true;state.DeviceName=(Devices.SelectedItem as DeviceItem)?.Name??"";state.AudioLatency=Latency.SelectedIndex switch{0=>80,2=>300,_=>150};state.Gapless=Gapless.IsChecked==true;
+        state.MusicFolders=folders.ToList();state.AutoScan=AutoScan.IsChecked==true;state.UseWasapi=Engine.SelectedIndex==1;var device=(Devices.SelectedItem as DeviceItem)?.Name??"";if(state.UseWasapi)state.WasapiDeviceId=device;else state.DeviceName=device;
+        state.Balance=(float)Balance.Value;state.Speed=Speed.SelectedIndex switch{0=>.75,2=>1.25,3=>1.5,4=>2,_=>1};state.MiniGlass=MiniGlass.IsChecked==true;state.WaveOnHome=WaveOnHome.IsChecked==true;state.AnalyzeBpm=AutoBpm.IsChecked==true;state.AudioLatency=Latency.SelectedIndex switch{0=>80,2=>300,_=>150};state.Gapless=Gapless.IsChecked==true;
         state.TrayOnClose=Tray.IsChecked==true;state.GlobalKeys=Keys.IsChecked==true;state.MediaKeys=MediaKeys.IsChecked==true;state.Economy=Economy.IsChecked==true;
         if(state.Economy){state.AutoAccent=false;state.Animations=false;state.Visualizer=false;}DialogResult=true;
     }

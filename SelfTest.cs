@@ -4,10 +4,10 @@ using NAudio.Wave;
 namespace SqMusic;
 internal static class SelfTest
 {
-    private sealed class TestSamples(float[] data,int rate=44100):ISampleProvider
+    private sealed class TestSamples(float[] data,int rate=44100,int channels=1):ISampleProvider
     {
         private int index;
-        public WaveFormat WaveFormat{get;}=WaveFormat.CreateIeeeFloatWaveFormat(rate,1);
+        public WaveFormat WaveFormat{get;}=WaveFormat.CreateIeeeFloatWaveFormat(rate,channels);
         public int Read(float[] buffer,int offset,int count){int n=Math.Min(count,data.Length-index);Array.Copy(data,index,buffer,offset,n);index+=n;return n;}
     }
     internal static void Run(string path)
@@ -86,6 +86,34 @@ internal static class SelfTest
             File.WriteAllText(json,"invalid");Check(LibraryState.LoadFrom(json).Tracks.Count==2,"Recovery from previous valid state");
             string exported=Path.Combine(folder2,"export.json");LibraryBackup.Export(exported,copyTarget);Check(LibraryBackup.Read(exported).Playlists.Count==2,"Backup export and read");
         }finally{Directory.Delete(folder2,true);}
+        Check(!v2.UseWasapi&&v2.Speed==1&&v2.Balance==0&&!v2.AnalyzeBpm,"3.0 defaults preserve previous audio behavior");
+        v2.UseWasapi=true;v2.Speed=1.25;v2.Balance=.3f;v2.EqPresets.Add(new("Custom",new float[10]));
+        var v3=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(v2))!;
+        Check(v3.UseWasapi&&v3.Speed==1.25&&v3.Balance==.3f&&v3.EqPresets.Single().Name=="Custom","3.0 sound settings roundtrip");
+        Check(TempoAnalysis.Estimate(Enumerable.Range(0,2000).Select(i=>i%25==0?1d:0d).ToArray())==120,"BPM 120 pulse train");
+        Check(TempoAnalysis.Estimate(new double[1000])==0,"BPM silence");
+        qa.Artist="Artist";qb.Artist="Artist";qc.Artist="Different";qa.Bpm=120;qb.Bpm=122;
+        Check(Recommendations.Similar(new[]{qa,qb,qc},qa).First()==qb,"Local similar tracks");
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        var large=Enumerable.Range(0,10000).Select(i=>new Track{Path=$"track{i}.mp3",Title=$"Title {i:D5}",Artist=$"Artist {i%100}",PlayCount=i%5}).ToList();
+        var wave=Recommendations.Wave(large,50,new Random(42));
+        Check(wave.Count==50&&wave.Distinct().Count()==50,"10,000 track wave without duplicate tracks");
+        Check(PlaybackTools.Sort(large,"title").Count()==10000,"10,000 track sort");
+        passed.Add($"PERF 10,000 track wave and sort: {watch.ElapsedMilliseconds} ms");
+        var control=new OutputControl(new TestSamples([1,1,1,1],44100,2)){Volume=.5f,Balance=1};
+        var stereo=new float[4];Check(control.Read(stereo,0,4)==4&&stereo.SequenceEqual(new float[]{0,.5f,0,.5f}),"Stereo balance and volume");
+        Check(OutputAudio.Speed(new TestSamples([1,2]),1.25).WaveFormat.SampleRate==44100,"Speed conversion preserves output rate");
+        string folder3=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder3);
+        try{
+            watch.Restart();var db=new ListeningStore(Path.Combine(folder3,"listening.db"));var today=DateTime.Today;
+            db.Add(large.Select(t=>new ListeningSlice(ListeningStore.Day(today),t.Path,t.Title,t.Artist,1)));
+            db.Add([new(ListeningStore.Day(today),large[0].Path,large[0].Title,large[0].Artist,2)]);
+            var report=db.Report(today.AddDays(-6),today,false);
+            Check(report.Seconds==10002&&report.Periods.Count==7&&report.Tracks[0].Seconds==3,"SQLite 10,000 rows, duration totals and aggregation");
+            db.SaveTempo("demo",1,120);Check(db.ReadTempo("demo",1)==120&&db.ReadTempo("demo",2)==null,"SQLite tempo cache invalidation");
+            db.Clear();Check(db.Report(today,today,false).Seconds==0,"SQLite clear listening statistics");
+            passed.Add($"PERF SQLite 10,000 rows and queries: {watch.ElapsedMilliseconds} ms");
+        }finally{Directory.Delete(folder3,true);}
         File.WriteAllLines(path,passed);
     }
 }
