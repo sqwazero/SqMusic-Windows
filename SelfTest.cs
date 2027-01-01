@@ -46,6 +46,13 @@ internal static class SelfTest
         release.MusicFolders.Add(@"C:\Music");release.LightTheme=true;release.TrayOnClose=true;release.SpectrumStyle="Линия";
         var v2=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(release))!;
         Check(v2.LightTheme&&v2.TrayOnClose&&v2.MusicFolders.Count==1&&v2.SpectrumStyle=="Линия","2.0 settings roundtrip");
+        var filteredTracks=new[]{new Track{Path="a.flac",Genre="Инди",Year=2024,Favorite=true},new Track{Path="b.mp3",Genre="инди",Year=2024,PlayCount=3},new Track{Path="c.mp3",Genre="",Year=0}};
+        Check(new LibraryFilter().Apply(filteredTracks).SequenceEqual(filteredTracks),"No filters preserves original order");
+        Check(new LibraryFilter(Genre:"ИНДИ",Year:2024).Apply(filteredTracks).Count()==2,"Genre and year intersection");
+        Check(new LibraryFilter(Format:"FLAC",Favorites:true,Listening:1).Apply(filteredTracks).Single()==filteredTracks[0],"Format favorites and unplayed filters combine");
+        Check(new LibraryFilter(Genre:"",Year:0).Apply(filteredTracks).Single()==filteredTracks[2],"Missing genre and year are selectable");
+        Check(new LibraryFilter(Listening:2).Apply(filteredTracks).Single()==filteredTracks[1],"Previously played filter");
+        Check(!new LibraryFilter().Active&&new LibraryFilter(Year:0).Active,"Filter reset and active indicator");
         var selection=new[]{new Track{Title="A",PlayCount=3},new Track{Title="B",PlayCount=0},new Track{Title="C",PlayCount=7}};
         Check(LibraryTools.Smart(selection,"popular").Select(t=>t.Title).SequenceEqual(new[]{"C","A"})&&LibraryTools.Smart(selection,"unplayed").Single().Title=="B","Smart playlists");
         string folder=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
