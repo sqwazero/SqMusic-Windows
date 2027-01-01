@@ -46,6 +46,16 @@ internal static class SelfTest
         release.MusicFolders.Add(@"C:\Music");release.LightTheme=true;release.TrayOnClose=true;release.SpectrumStyle="Линия";
         var v2=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(release))!;
         Check(v2.LightTheme&&v2.TrayOnClose&&v2.MusicFolders.Count==1&&v2.SpectrumStyle=="Линия","2.0 settings roundtrip");
+        var dirty=new Track{Title="Тени [muzmo.ru]",Artist="[drivemusic.me] Исполнитель",Album="drivemusic.me"};
+        Check(dirty.TitleLabel=="Тени"&&dirty.ArtistLabel=="Исполнитель"&&dirty.AlbumLabel=="—","Known download labels cleaned only in display");
+        Check(dirty.Title=="Тени [muzmo.ru]"&&dirty.Artist.StartsWith("[drivemusic.me]"),"Original metadata preserved");
+        dirty.CleanDisplay=false;Check(dirty.TitleLabel==dirty.Title&&dirty.ArtistLabel==dirty.Artist,"Cleanup is reversible");
+        Check(DisplayMetadata.Clean("Песня (Live) [2024]")=="Песня (Live) [2024]"&&DisplayMetadata.Clean("Song example.com")=="Song example.com","Unrecognized text and artistic qualifiers preserved");
+        Check(DisplayMetadata.Clean("Song - mp3party.net")=="Song"&&DisplayMetadata.Clean("www.muzmo.ru | Song")=="Song","Exact known edge site labels");
+        var sameAlbum=new[]{new Track{Artist="A",Album="Greatest Hits"},new Track{Artist="B",Album="Greatest Hits"},new Track{Artist="a",Album="Greatest Hits"}};
+        Check(CollectionWindow.BuildItems(sameAlbum,false).Count==2,"Same-named albums of different artists not merged");
+        Check(CollectionWindow.BuildItems(sameAlbum,true).Count==2,"Artist collection case insensitive");
+        Check(new LibraryState().CompactList&&new LibraryState().CleanNames,"Compact and clean display defaults");
         var filteredTracks=new[]{new Track{Path="a.flac",Genre="Инди",Year=2024,Favorite=true},new Track{Path="b.mp3",Genre="инди",Year=2024,PlayCount=3},new Track{Path="c.mp3",Genre="",Year=0}};
         Check(new LibraryFilter().Apply(filteredTracks).SequenceEqual(filteredTracks),"No filters preserves original order");
         Check(new LibraryFilter(Genre:"ИНДИ",Year:2024).Apply(filteredTracks).Count()==2,"Genre and year intersection");

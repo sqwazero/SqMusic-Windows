@@ -12,7 +12,7 @@ public partial class QueueWindow:Window
         var upcoming=queue.Skip(index+1).Where(t=>t!=current).Select((t,i)=>new Entry(i+1,t)).ToList();
         Items.ItemsSource=upcoming;Items.SelectedItem=upcoming.FirstOrDefault(e=>e.Track==selected);
         Summary.Text=$"{upcoming.Count} следующих треков";
-        CurrentTitle.Text=current?.Title??"Ничего не играет";CurrentArtist.Text=current?.ArtistLabel??"Добавьте музыку в очередь";CurrentArt.Source=current?.Artwork;
+        CurrentTitle.Text=current?.TitleLabel??"Ничего не играет";CurrentArtist.Text=current?.ArtistLabel??"Добавьте музыку в очередь";CurrentArt.Source=current?.Artwork;
         UpdateButtons();
     }
     private Track? Selected=>(Items.SelectedItem as Entry)?.Track;

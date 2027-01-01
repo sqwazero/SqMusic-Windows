@@ -14,7 +14,7 @@ public partial class VisualizerWindow:Window
     }
     public void Update(Track? track,bool playing,bool enabled)
     {
-        TitleText.Text=track?.Title??"Ничего не играет";ArtistText.Text=track?.ArtistLabel??"Добавьте локальную музыку";CoverImage.Source=track?.Artwork;
+        TitleText.Text=track?.TitleLabel??"Ничего не играет";ArtistText.Text=track?.ArtistLabel??"Добавьте локальную музыку";CoverImage.Source=track?.Artwork;
         Play.Content=playing?"\uE769":"\uE768";Status.Text=enabled?playing?"Спектр звука · в реальном времени":"Пауза · спектр звука":"Визуализатор отключён в настройках";
         if(!playing||!enabled)Frame(empty,false,(Brush)FindResource("Accent"));
     }

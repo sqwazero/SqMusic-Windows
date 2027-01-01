@@ -61,6 +61,7 @@ public static class ThemeService
         resources["FeatureGradient"]=new LinearGradientBrush(Blend(surface,seed,(light ? .12:.30)*wash),Blend(surface,surfaceSeed,.12*wash),8);
         resources["PanelGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,.12*wash),surface,105);
         resources["PlayerGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,.20*wash),surface,8);
+        resources["GlassEdge"]=new LinearGradientBrush(Blend(surface,light?Colors.Black:Colors.White,light ? .16 : .22),Blend(surface,surfaceSeed,.07),105);
         resources["FocusGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,(light ? .12:.25)*wash),surface,25);
         resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .29:.65)*wash),Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),45);
     }

@@ -40,9 +40,9 @@ internal sealed class SystemMedia:IDisposable
             controls.IsEnabled=selected!=null;controls.IsNextEnabled=next;controls.IsPreviousEnabled=previous ;
             var status=selected==null?MediaPlaybackStatus.Closed:playing?MediaPlaybackStatus.Playing:opened?MediaPlaybackStatus.Paused:MediaPlaybackStatus.Stopped;
             if(lastStatus!=status){controls.PlaybackStatus=status;lastStatus=status;}
-            if(track!=selected||title!=selected?.Title||artist!=selected?.Artist||album!=selected?.Album||art!=selected?.Artwork)
+            if(track!=selected||title!=selected?.TitleLabel||artist!=selected?.ArtistLabel||album!=selected?.AlbumLabel||art!=selected?.Artwork)
             {
-                track=selected;title=selected?.Title;artist=selected?.Artist;album=selected?.Album;art=selected?.Artwork;
+                track=selected;title=selected?.TitleLabel;artist=selected?.ArtistLabel;album=selected?.AlbumLabel;art=selected?.Artwork;
                 UpdateMetadata(++revision);lastTimeline=0;
             }
         }catch{}

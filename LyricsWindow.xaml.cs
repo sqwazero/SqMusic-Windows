@@ -14,7 +14,7 @@ public partial class LyricsWindow:Window
     public void ShowTrack(Track? next)
     {
         if(ReferenceEquals(next,track))return;
-        track=next;TitleText.Text=next?.Title??"Текст песни";index=-1;
+        track=next;TitleText.Text=next?.TitleLabel??"Текст песни";index=-1;
         string? path=next?.LyricsPath;
         if(string.IsNullOrEmpty(path)&&next!=null)
         {

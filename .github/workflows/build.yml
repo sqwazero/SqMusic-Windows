@@ -48,10 +48,10 @@ jobs:
           if (Test-Path previews/window-bounds.txt) { Get-Content previews/window-bounds.txt }
           if (Test-Path previews/system-media-probe.txt) { Get-Content previews/system-media-probe.txt }
           if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt; throw "Preview failed" }
-          foreach ($name in @("main","library","compact","focus","audio","themes","light","albums","mini","queue","wave","stats","lyrics","devices","search","repair","ring","mirror","tags","folders","system","mini-dark","focus-small","maximized","filters","filtered","desktop-720","focus-720")) { if (!(Test-Path "previews/SqMusic-4.0-$name.png")) { throw "Preview missing: $name" } }
+          foreach ($name in @("main","library","compact","focus","audio","themes","light","albums","mini","queue","wave","stats","lyrics","devices","search","repair","ring","mirror","tags","folders","system","mini-dark","focus-small","maximized","filters","filtered","desktop-720","focus-720","comfortable","raw-tags","artists")) { if (!(Test-Path "previews/SqMusic-4.1-$name.png")) { throw "Preview missing: $name" } }
       - uses: actions/upload-artifact@v4
         with:
-          name: SqMusic-4.0-screenshots
+          name: SqMusic-4.1-screenshots
           path: previews/*.png
           if-no-files-found: warn
       - name: Build Windows installer
@@ -60,12 +60,12 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
           & $iscc /Q setup.iss
-          if ($LASTEXITCODE -ne 0 -or !(Test-Path dist/SqMusic-Setup-4.0.0.exe)) { throw "Installer compilation failed" }
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path dist/SqMusic-Setup-4.1.0.exe)) { throw "Installer compilation failed" }
       - name: Verify offline installation
         shell: pwsh
         run: |
           $target = Join-Path $env:RUNNER_TEMP "SqMusic-Install-Test"
-          $setup = (Resolve-Path dist/SqMusic-Setup-4.0.0.exe).Path
+          $setup = (Resolve-Path dist/SqMusic-Setup-4.1.0.exe).Path
           $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"')) -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Installation test timed out" }
           if ($p.ExitCode -ne 0 -or !(Test-Path (Join-Path $target 'SqMusic.exe'))) { throw "Installer test failed" }
@@ -75,6 +75,6 @@ jobs:
           if ($u.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'SqMusic.exe'))) { throw "Uninstall test failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: SqMusic-4.0-Installer-x64
-          path: dist/SqMusic-Setup-4.0.0.exe
+          name: SqMusic-4.1-Installer-x64
+          path: dist/SqMusic-Setup-4.1.0.exe
           if-no-files-found: error

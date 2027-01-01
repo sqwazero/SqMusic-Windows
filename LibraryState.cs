@@ -36,8 +36,10 @@ public sealed class Track : System.ComponentModel.INotifyPropertyChanged
     [JsonIgnore] public BitmapSource? Artwork { get; set; }
     [JsonIgnore] public string SourceLabel => System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
     [JsonIgnore] public string FavoriteMark => Favorite ? "♥" : "";
-    [JsonIgnore] public string ArtistLabel => string.IsNullOrWhiteSpace(Artist) ? "Неизвестный исполнитель" : Artist;
-    [JsonIgnore] public string AlbumLabel => string.IsNullOrWhiteSpace(Album) ? "—" : Album;
+    [JsonIgnore] public bool CleanDisplay {get;set;}=true;
+    [JsonIgnore] public string TitleLabel {get{var value=CleanDisplay?DisplayMetadata.Clean(Title):Title;return string.IsNullOrWhiteSpace(value)?(string.IsNullOrWhiteSpace(Title)?"Без названия":Title):value;}}
+    [JsonIgnore] public string ArtistLabel {get{var value=CleanDisplay?DisplayMetadata.Clean(Artist):Artist;return string.IsNullOrWhiteSpace(value)?"Неизвестный исполнитель":value;}}
+    [JsonIgnore] public string AlbumLabel {get{var value=CleanDisplay?DisplayMetadata.Clean(Album):Album;return string.IsNullOrWhiteSpace(value)?"—":value;}}
     [JsonIgnore] public string LengthLabel => Length > 0 ? TimeSpan.FromSeconds(Length).ToString(Length>=3600?@"h\:mm\:ss":@"m\:ss") : "—";
     public static (string Title,string Artist) ParseName(string path)
     {
@@ -97,6 +99,8 @@ public sealed class LibraryState
     public float Balance {get;set;}
     public bool AnalyzeBpm {get;set;}
     public bool MiniGlass {get;set;}
+    public bool CompactList {get;set;}=true;
+    public bool CleanNames {get;set;}=true;
     public bool WaveOnHome {get;set;}
     public List<EqPreset> EqPresets {get;set;}=[];
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");

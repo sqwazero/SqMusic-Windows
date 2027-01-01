@@ -33,9 +33,9 @@ internal static class PlaybackTools
     }
     internal static List<Track> Sort(IEnumerable<Track> tracks,string mode)=> (mode switch
     {
-        "title"=>tracks.OrderBy(t=>t.Title,StringComparer.CurrentCultureIgnoreCase),
-        "artist"=>tracks.OrderBy(t=>t.ArtistLabel,StringComparer.CurrentCultureIgnoreCase).ThenBy(t=>t.Title,StringComparer.CurrentCultureIgnoreCase),
-        "album"=>tracks.OrderBy(t=>t.AlbumLabel,StringComparer.CurrentCultureIgnoreCase).ThenBy(t=>t.Title,StringComparer.CurrentCultureIgnoreCase),
+        "title"=>tracks.OrderBy(t=>t.TitleLabel,StringComparer.CurrentCultureIgnoreCase),
+        "artist"=>tracks.OrderBy(t=>t.ArtistLabel,StringComparer.CurrentCultureIgnoreCase).ThenBy(t=>t.TitleLabel,StringComparer.CurrentCultureIgnoreCase),
+        "album"=>tracks.OrderBy(t=>t.AlbumLabel,StringComparer.CurrentCultureIgnoreCase).ThenBy(t=>t.TitleLabel,StringComparer.CurrentCultureIgnoreCase),
         "length"=>tracks.OrderByDescending(t=>t.Length),
         "added"=>tracks.OrderByDescending(t=>t.AddedAt),
         "popular"=>tracks.OrderByDescending(t=>t.PlayCount),

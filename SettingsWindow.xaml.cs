@@ -18,7 +18,7 @@ public partial class SettingsWindow:Window
         this.state=state;this.openEq=openEq;InitializeComponent();
         var themes=ThemeService.Names.Select(n=>new ThemeItem(n,new SolidColorBrush(ThemeService.Accent(ThemeService.Preset(n))))).ToList();
         Themes.ItemsSource=themes;Themes.SelectedItem=themes.FirstOrDefault(x=>x.Name==state.Theme)??themes[0];
-        Light.IsChecked=state.LightTheme;Auto.IsChecked=state.AutoAccent;AccentStrength.SelectedIndex=Math.Clamp(state.AccentStrength,0,2);Animations.IsChecked=state.Animations;Spectrum.IsChecked=state.Visualizer;
+        CompactList.IsChecked=state.CompactList;CleanNames.IsChecked=state.CleanNames;Light.IsChecked=state.LightTheme;Auto.IsChecked=state.AutoAccent;AccentStrength.SelectedIndex=Math.Clamp(state.AccentStrength,0,2);Animations.IsChecked=state.Animations;Spectrum.IsChecked=state.Visualizer;
         VisualStyle.SelectedIndex=state.SpectrumStyle switch{"Линия"=>1,"Точки"=>2,_=>0};
         folders=new(state.MusicFolders);Folders.ItemsSource=folders;AutoScan.IsChecked=state.AutoScan;Subfolders.IsChecked=state.IncludeSubfolders;ScanInterval.SelectedIndex=state.ScanMinutes switch{1=>0,15=>2,30=>3,_=>1};SystemControls.IsChecked=state.SystemControls;MiniPin.IsChecked=state.MiniTopmost;
         MiniGlass.IsChecked=state.MiniGlass;WaveOnHome.IsChecked=state.WaveOnHome;AutoBpm.IsChecked=state.AnalyzeBpm;
@@ -57,7 +57,7 @@ public partial class SettingsWindow:Window
     private void Cancel_Click(object s,RoutedEventArgs e)=>DialogResult=false;
     private void Save_Click(object s,RoutedEventArgs e)
     {
-        state.Theme=(Themes.SelectedItem as ThemeItem)?.Name??"Аметист";state.LightTheme=Light.IsChecked==true;state.AutoAccent=Auto.IsChecked==true;state.AccentStrength=Math.Clamp(AccentStrength.SelectedIndex,0,2);state.Animations=Animations.IsChecked==true;state.Visualizer=Spectrum.IsChecked==true;
+        state.CompactList=CompactList.IsChecked==true;state.CleanNames=CleanNames.IsChecked==true;state.Theme=(Themes.SelectedItem as ThemeItem)?.Name??"Аметист";state.LightTheme=Light.IsChecked==true;state.AutoAccent=Auto.IsChecked==true;state.AccentStrength=Math.Clamp(AccentStrength.SelectedIndex,0,2);state.Animations=Animations.IsChecked==true;state.Visualizer=Spectrum.IsChecked==true;
         state.SpectrumStyle=(VisualStyle.SelectedItem as ComboBoxItem)?.Content?.ToString()??"Полосы";
         state.MusicFolders=folders.ToList();state.AutoScan=AutoScan.IsChecked==true;state.IncludeSubfolders=Subfolders.IsChecked==true;state.ScanMinutes=ScanInterval.SelectedIndex switch{0=>1,2=>15,3=>30,_=>5};state.SystemControls=SystemControls.IsChecked==true;state.MiniTopmost=MiniPin.IsChecked==true;state.UseWasapi=Engine.SelectedIndex==1;var device=(Devices.SelectedItem as DeviceItem)?.Name??"";if(state.UseWasapi)state.WasapiDeviceId=device;else state.DeviceName=device;
         state.Balance=(float)Balance.Value;state.Speed=Speed.SelectedIndex switch{0=>.75,2=>1.25,3=>1.5,4=>2,_=>1};state.MiniGlass=MiniGlass.IsChecked==true;state.WaveOnHome=WaveOnHome.IsChecked==true;state.AnalyzeBpm=AutoBpm.IsChecked==true;state.AudioLatency=Latency.SelectedIndex switch{0=>80,2=>300,_=>150};state.Gapless=Gapless.IsChecked==true;
