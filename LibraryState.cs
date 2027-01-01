@@ -17,6 +17,7 @@ public sealed class Track
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Radio { get; set; }
     public static bool IsRemotePath(string path)=>Uri.TryCreate(path,UriKind.Absolute,out var uri)&&!uri.IsFile;
     public int PlayCount { get; set; }
+    public DateTime AddedAt {get;set;}
     public long MetadataStamp {get;set;}
     public bool CustomMetadata {get;set;}
     public string CustomCover {get;set;}="";
@@ -74,6 +75,7 @@ public sealed class LibraryState
     public int AudioLatency {get;set;}=150;
     public bool Gapless {get;set;}
     public bool Economy {get;set;}
+    public string SortMode {get;set;}="default";
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
     public int RemoveStreamingEntries()
     {
@@ -85,25 +87,37 @@ public sealed class LibraryState
         if(CurrentPath!=null&&Remote(CurrentPath)){CurrentPath=null;CurrentPosition=0;}
         return count;
     }
-    public static LibraryState Load()
+    public static LibraryState Load()=>LoadFrom(StatePath);
+    internal static LibraryState LoadFrom(string path)
     {
+        foreach(string candidate in new[]{path,path+".bak"})
+        {
+            try
+            {
+                string original=File.ReadAllText(candidate);
+                var result=JsonSerializer.Deserialize<LibraryState>(original);
+                if(result==null||result.Tracks==null||result.Playlists==null||result.Queue==null||result.History==null)continue;
+                if(result.RemoveStreamingEntries()>0)
+                {
+                    string backup=path+".before-offline.bak";
+                    try{if(!File.Exists(backup))File.WriteAllText(backup,original);}catch{}
+                }
+                return result;
+            }
+            catch{}
+        }
+        return new();
+    }
+    public void Save()=>SaveTo(StatePath);
+    internal void SaveTo(string path)
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!);
+        string tmp=path+".tmp-"+Guid.NewGuid().ToString("N");
         try
         {
-            string original=File.ReadAllText(StatePath);
-            var result=JsonSerializer.Deserialize<LibraryState>(original)??new();
-            if(result.RemoveStreamingEntries()>0)
-            {
-                string backup=StatePath+".before-offline.bak";
-                try{if(!File.Exists(backup))File.WriteAllText(backup,original);}catch{/* Do not block offline playback. */}
-            }
-            return result;
+            File.WriteAllText(tmp,JsonSerializer.Serialize(this));
+            if(File.Exists(path))File.Replace(tmp,path,path+".bak",true);else File.Move(tmp,path);
         }
-        catch { return new(); }
-    }
-    public void Save()
-    {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(StatePath)!);
-        File.WriteAllText(StatePath+".tmp",JsonSerializer.Serialize(this));
-        File.Move(StatePath+".tmp",StatePath,true);
+        finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
 }

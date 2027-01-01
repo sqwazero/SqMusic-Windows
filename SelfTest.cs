@@ -62,6 +62,30 @@ internal static class SelfTest
         Check(n==5&&switches==1&&buffer.SequenceEqual(new float[]{1,2,3,4,5}),"Gapless fills same buffer across tracks");
         Check(!gap.TryQueue(new TestSamples([1],48000),()=>{}),"Gapless rejects different rates");
         Check(gap.TryQueue(new TestSamples([8]),()=>{})&&gap.CancelQueued()&&gap.Read(buffer,0,5)==0,"Gapless cancellation");
+        var qa=new Track{Title="A",Path="a.mp3"};var qb=new Track{Title="B",Path="b.mp3"};var qc=new Track{Title="C",Path="c.mp3"};var qd=new Track{Title="D",Path="d.mp3"};
+        var ordered=new List<Track>{qa,qb,qc};
+        PlaybackTools.InsertNext(ordered,qa,new[]{qc,qd});Check(ordered.SequenceEqual(new[]{qa,qc,qd,qb}),"Play next preserves current and avoids duplicates");
+        PlaybackTools.Append(ordered,qa,new[]{qb,qd});Check(ordered.Count==4,"Queue append avoids duplicates");
+        Check(PlaybackTools.Move(ordered,qa,qd,-1)&&ordered[1]==qd&&!PlaybackTools.Move(ordered,qa,qd,-1),"Queue editing preserves playing track");
+        PlaybackTools.ShuffleUpcoming(ordered,qa,new Random(42));Check(ordered[0]==qa&&ordered.Distinct().Count()==4,"Shuffle preserves current and visits each track once");
+        PlaybackTools.ClearUpcoming(ordered,qa);Check(ordered.SequenceEqual(new[]{qa}),"Clear upcoming preserves current");
+        Check(PlaybackTools.Sort(new[]{qc,qa,qb},"title").SequenceEqual(new[]{qa,qb,qc}),"Title sort");
+        var copyTarget=new LibraryState{Tracks=[qa],Playlists=[new Playlist{Name="Mix",Paths=["a.mp3"]}]};
+        var incoming=new LibraryState{Tracks=[new Track{Path="a.mp3",Favorite=true,PlayCount=3},qb,new Track{Path="https://example.org/song.mp3"}],Playlists=[new Playlist{Name="Mix",Paths=["a.mp3","b.mp3"]}]};
+        var imported=LibraryBackup.Merge(copyTarget,incoming);
+        Check(imported.Tracks==1&&imported.Playlists==1&&copyTarget.Tracks.Count==2&&qa.Favorite&&qa.PlayCount==3&&copyTarget.Playlists[1].Name=="Mix (2)","Backup merge keeps data and rejects remote tracks");
+        string folder2=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder2);
+        try
+        {
+            string f1=Path.Combine(folder2,"a.mp3"),f2=Path.Combine(folder2,"b.mp3"),m3u=Path.Combine(folder2,"test.m3u8");
+            File.WriteAllBytes(f1,[1]);File.WriteAllBytes(f2,[2]);PlaylistFiles.Write(m3u,new[]{f2,f1});
+            File.AppendAllText(m3u,"https://example.org/song.mp3\nmissing.mp3\n");
+            var list=PlaylistFiles.Read(m3u);Check(list.Paths.SequenceEqual(new[]{f2,f1})&&list.Skipped==2,"Local M3U roundtrip rejects streams and missing files");
+            string json=Path.Combine(folder2,"library.json");copyTarget.SaveTo(json);copyTarget.SortMode="artist";copyTarget.SaveTo(json);
+            Check(LibraryState.LoadFrom(json).SortMode=="artist"&&File.Exists(json+".bak"),"Atomic state save keeps a previous copy");
+            File.WriteAllText(json,"invalid");Check(LibraryState.LoadFrom(json).Tracks.Count==2,"Recovery from previous valid state");
+            string exported=Path.Combine(folder2,"export.json");LibraryBackup.Export(exported,copyTarget);Check(LibraryBackup.Read(exported).Playlists.Count==2,"Backup export and read");
+        }finally{Directory.Delete(folder2,true);}
         File.WriteAllLines(path,passed);
     }
 }

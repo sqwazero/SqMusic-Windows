@@ -59,6 +59,9 @@ public partial class MainWindow : Window
     private sealed record PendingAudio(Track Track,AudioFileReader Reader,Equalizer Eq,GainProvider Gain,SpectrumTap Tap);
     private PendingAudio? pendingAudio;
     private int gaplessAttempt=-1;
+    private QueueWindow? queueWindow;
+    private DateTimeOffset? sleepUntil;
+    private bool changingPlaylists;
     private LyricsWindow? lyricsWindow;
     private readonly DispatcherTimer spectrumTimer = new(){Interval=TimeSpan.FromMilliseconds(50)};
     private SpectrumTap? spectrumTap;
@@ -80,7 +83,7 @@ public partial class MainWindow : Window
         ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");
         RepeatButton.Foreground=repeat?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");
         var index=state.Tracks.GroupBy(t=>t.Path,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.OrdinalIgnoreCase);
-        queue=state.Queue.Where(index.ContainsKey).Select(p=>index[p]).ToList();
+        queue=state.Queue.Where(index.ContainsKey).Select(p=>index[p]).Distinct().ToList();
         current=state.Tracks.FirstOrDefault(t=>Same(t.Path,state.CurrentPath??""));
         resumePosition=state.CurrentPosition;
         RefreshPlaylists(); Refresh(); UpdateNowPlaying(); UpdateQueue();
@@ -92,7 +95,7 @@ public partial class MainWindow : Window
             await LoadMetadata(state.Tracks.ToList());
             if(state.AutoScan)await ScanFolders();
         };
-        timer.Tick += (_,_)=>{UpdateTime();lyricsWindow?.UpdatePosition(PositionSeconds());MaybeCrossfade();MaybeGapless();}; timer.Start();
+        timer.Tick += (_,_)=>{UpdateTime();lyricsWindow?.UpdatePosition(PositionSeconds());UpdateSleep();MaybeCrossfade();MaybeGapless();}; timer.Start();
         scanTimer.Tick+=async (_,_)=>{if(state.AutoScan)await ScanFolders();};scanTimer.Start();
         searchTimer.Tick+=(_,_)=>{searchTimer.Stop();Refresh();};
         saveTimer.Tick+=(_,_)=>{saveTimer.Stop();Save();};
@@ -132,20 +135,21 @@ public partial class MainWindow : Window
             MiniSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));FocusSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));SpectrumLabel.Text="Спектр · демонстрация";
             Seek.Maximum=240;Seek.Value=84;Elapsed.Text="1:24";Duration.Text="4:00";timer.Stop();
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
-            Capture(Path.Combine(dir,"SqMusic-2.0-main.png"));
-            All_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.0-library.png"));
-            Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.0-compact.png"));
+            Capture(Path.Combine(dir,"SqMusic-2.1-main.png"));
+            var queueDemo=new QueueWindow((_,_)=>{}){Owner=this};queueDemo.Update(queue,current);queueDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(queueDemo,Path.Combine(dir,"SqMusic-2.1-queue.png"));queueDemo.Close();
+            All_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.1-library.png"));
+            Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.1-compact.png"));
             Width=1220;Height=760;Home_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             Focus_Click(this,new RoutedEventArgs());FocusSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));SpectrumLabel.Text="Спектр · демонстрация";
             await Task.Delay(250);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
-            Capture(Path.Combine(dir,"SqMusic-2.0-focus.png"));
+            Capture(Path.Combine(dir,"SqMusic-2.1-focus.png"));
             var appearance=new SettingsWindow(state,()=>{}){Owner=this};appearance.Show();
-            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-2.0-themes.png"));appearance.Close();
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-2.1-themes.png"));appearance.Close();
             var audioDemo=new EqualizerWindow(state.Gains,0,false,2,(_,_,_,_)=>{}){Owner=this};audioDemo.Show();
-            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(audioDemo,Path.Combine(dir,"SqMusic-2.0-audio.png"));audioDemo.Close();
-            Focus_Click(this,new RoutedEventArgs());state.LightTheme=true;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.0-light.png"));
-            var cards=new CollectionWindow("Альбомы",state.Tracks.GroupBy(t=>t.AlbumLabel).Select(g=>new CollectionItem(g.Key,g.Key,$"{g.Count()} треков",g.First().Artwork)).ToList()){Owner=this};cards.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(cards,Path.Combine(dir,"SqMusic-2.0-albums.png"));cards.Close();
-            Mini_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.0-mini.png"));
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(audioDemo,Path.Combine(dir,"SqMusic-2.1-audio.png"));audioDemo.Close();
+            Focus_Click(this,new RoutedEventArgs());state.LightTheme=true;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.1-light.png"));
+            var cards=new CollectionWindow("Альбомы",state.Tracks.GroupBy(t=>t.AlbumLabel).Select(g=>new CollectionItem(g.Key,g.Key,$"{g.Count()} треков",g.First().Artwork)).ToList()){Owner=this};cards.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(cards,Path.Combine(dir,"SqMusic-2.1-albums.png"));cards.Close();
+            Mini_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-2.1-mini.png"));
             Close();
         }
         catch(Exception e){File.WriteAllText(Path.Combine(dir,"preview-error.txt"),e.ToString());Close();}
@@ -165,7 +169,7 @@ public partial class MainWindow : Window
     private void Spotlight_Click(object s,RoutedEventArgs e)
     {
         if(spotlightTrack==null){Add_Click(s,e);return;}
-        queue=visible.ToList();Start(spotlightTrack);
+        PrepareQueue(visible,spotlightTrack);Start(spotlightTrack);
     }
     private void PlaylistName_KeyDown(object s,KeyEventArgs e)
     {
@@ -221,7 +225,7 @@ public partial class MainWindow : Window
     }
     private async Task EnsureCurrentArtwork(Track t)
     {
-        if(t.ArtworkLoaded||previewDir!=null)return;
+        if(t.ArtworkLoaded||previewDir!=null||!LibraryTools.IsLocal(t.Path))return;
         // Bound the thumbnail cache even when a user traverses a very large library.
         int max=state.Economy?40:180;
         if(state.Tracks.Count(x=>x.Artwork!=null)>=max)
@@ -338,9 +342,66 @@ public partial class MainWindow : Window
 
         UpdateSpectrumActivity();
     }
-    private void UpdateQueue(){QueueList.ItemsSource=null;QueueList.ItemsSource=queue;QueueList.SelectedItem=current;}
+    private void UpdateQueue()
+    {
+        QueueList.ItemsSource=null;QueueList.ItemsSource=queue;QueueList.SelectedItem=current;
+        int idx=current==null?-1:queue.IndexOf(current);QueueCaption.Text=$"ОЧЕРЕДЬ · {Math.Max(0,queue.Count-idx-1)}";
+        queueWindow?.Update(queue,current);
+    }
+    private void PrepareQueue(IEnumerable<Track> tracks,Track selected)
+    {
+        CancelPending();queue=tracks.Distinct().ToList();if(!queue.Contains(selected))queue.Add(selected);
+        if(shuffle){queue.Remove(selected);queue.Insert(0,selected);PlaybackTools.ShuffleUpcoming(queue,selected);}
+    }
+    private void Queue_Click(object s,RoutedEventArgs e)
+    {
+        if(queueWindow!=null){queueWindow.Activate();return;}
+        queueWindow=new QueueWindow(QueueAction){Owner=this};queueWindow.Update(queue,current);queueWindow.Closed+=(_,_)=>queueWindow=null;queueWindow.Show();
+    }
+    private void QueueAction(Track? selected,string action)
+    {
+        if(action=="play"&&selected!=null){Start(selected);return;}
+        if(action=="save"){if(queue.Count>0)SavePlaylistFrom("Очередь",queue.Select(t=>t.Path));return;}
+        CancelPending();
+        switch(action)
+        {
+            case "up":if(selected!=null)PlaybackTools.Move(queue,current,selected,-1);break;
+            case "down":if(selected!=null)PlaybackTools.Move(queue,current,selected,1);break;
+            case "remove":if(selected!=null&&selected!=current)queue.Remove(selected);break;
+            case "clear":if(MessageBox.Show("Убрать следующие треки из очереди?","Sq Music",MessageBoxButton.YesNo)==MessageBoxResult.Yes)PlaybackTools.ClearUpcoming(queue,current);break;
+        }
+        UpdateQueue();SavePlayback();
+    }
+    private List<Track> SelectedTracks()=>TrackList.SelectedItems.Cast<Track>().ToList();
+    private void PlayNext_Click(object s,RoutedEventArgs e)
+    {
+        var selected=SelectedTracks();if(selected.Count==0)return;CancelPending();PlaybackTools.InsertNext(queue,current,selected);UpdateQueue();SavePlayback();StatusText.Text="Добавлено следующим";
+    }
+    private void AddQueue_Click(object s,RoutedEventArgs e)
+    {
+        var selected=SelectedTracks();if(selected.Count==0)return;CancelPending();PlaybackTools.Append(queue,current,selected);UpdateQueue();SavePlayback();StatusText.Text="Добавлено в очередь";
+    }
+    private void Sleep_Click(object s,RoutedEventArgs e)
+    {
+        var menu=new ContextMenu();
+        foreach(int minutes in new[]{15,30,45,60,90})
+        {
+            var item=new MenuItem{Header=$"{minutes} мин."};item.Click+=(_,_)=>{sleepUntil=DateTimeOffset.UtcNow.AddMinutes(minutes);UpdateSleep();StatusText.Text=$"Пауза через {minutes} мин.";};menu.Items.Add(item);
+        }
+        var cancel=new MenuItem{Header="Отключить",IsEnabled=sleepUntil!=null};cancel.Click+=(_,_)=>{sleepUntil=null;UpdateSleep();};menu.Items.Add(cancel);menu.IsOpen=true;
+    }
+    private void UpdateSleep()
+    {
+        if(sleepUntil is { } time)
+        {
+            var left=time-DateTimeOffset.UtcNow;
+            if(left<=TimeSpan.Zero){sleepUntil=null;if(playing)PlayPause_Click(this,new RoutedEventArgs());StatusText.Text="Таймер сна завершён";}
+            else {SleepButton.ToolTip=$"Таймер сна: {Math.Ceiling(left.TotalMinutes)} мин.";SleepButton.Foreground=(Brush)FindResource("Accent");return;}
+        }
+        SleepButton.ToolTip="Таймер сна";SleepButton.Foreground=(Brush)FindResource("Ink");
+    }
     private void ResetViews()
-    {homeView=false;historyView=false;smartView=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;}
+    {changingPlaylists=true;PlaylistList.SelectedItem=null;changingPlaylists=false;homeView=false;historyView=false;smartView=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;}
     private void Home_Click(object s,RoutedEventArgs e){ResetViews();homeView=true;SectionTitle.Text="Главная";Refresh();}
     private void Artists_Click(object s,RoutedEventArgs e)=>OpenCollection(true);
     private void Albums_Click(object s,RoutedEventArgs e)=>OpenCollection(false);
@@ -402,14 +463,14 @@ public partial class MainWindow : Window
     private void Save() { if(!ready||previewDir!=null)return; try {state.Save();} catch(Exception e) {StatusText.Text="Ошибка сохранения: "+e.Message;} }
     private void RefreshPlaylists()
     {
-        var selected=PlaylistList.SelectedItem;
+        var selected=activePlaylist;changingPlaylists=true;
         PlaylistList.ItemsSource=null; PlaylistList.ItemsSource=state.Playlists;
-        if(selected is Playlist p && state.Playlists.Contains(p)) PlaylistList.SelectedItem=p;
+        if(selected!=null&&state.Playlists.Contains(selected))PlaylistList.SelectedItem=selected;changingPlaylists=false;
     }
     private void Refresh()
     {
         if(!ready)return;
-        var selected=TrackList.SelectedItem as Track;
+        var selected=TrackList.SelectedItems.Cast<Track>().ToHashSet();
         IEnumerable<Track> tracks=state.Tracks;
         if(homeView && SearchBox.Text.Trim().Length==0)
             tracks=tracks.OrderByDescending(t=>t.LastPlayed).ThenBy(t=>t.Title);
@@ -421,19 +482,20 @@ public partial class MainWindow : Window
         if(activePlaylist!=null){var map=state.Tracks.GroupBy(t=>t.Path,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.OrdinalIgnoreCase);tracks=activePlaylist.Paths.Where(map.ContainsKey).Select(p=>map[p]);}
         string query=SearchBox.Text.Trim();
         SearchHint.Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;
-        if(query.Length>0) tracks=tracks.Where(t=>t.Title.Contains(query,StringComparison.CurrentCultureIgnoreCase)||t.Artist.Contains(query,StringComparison.CurrentCultureIgnoreCase)||t.Album.Contains(query,StringComparison.CurrentCultureIgnoreCase));
-        visible=tracks.ToList();
+        if(query.Length>0) tracks=tracks.Where(t=>t.Title.Contains(query,StringComparison.CurrentCultureIgnoreCase)||t.Artist.Contains(query,StringComparison.CurrentCultureIgnoreCase)||t.Album.Contains(query,StringComparison.CurrentCultureIgnoreCase)||Path.GetFileName(t.Path).Contains(query,StringComparison.CurrentCultureIgnoreCase));
+        visible=PlaybackTools.Sort(tracks,state.SortMode);
         TrackList.ItemsSource=null; TrackList.ItemsSource=visible;
-        if(selected!=null && visible.Contains(selected)) TrackList.SelectedItem=selected;
+        foreach(var track in visible.Where(selected.Contains))TrackList.SelectedItems.Add(track);
         CountText.Text=$"{visible.Count} треков  ·  {Format(visible.Sum(t=>Math.Max(0,t.Length)))}";
         Spotlight.Visibility=homeView&&query.Length==0?Visibility.Visible:Visibility.Collapsed;
-        spotlightTrack=homeView?visible.FirstOrDefault():null;
+        spotlightTrack=homeView?state.Tracks.OrderByDescending(t=>t.LastPlayed).ThenBy(t=>t.Title).FirstOrDefault():null;
         SpotlightArt.Source=spotlightTrack?.Artwork;
         SpotlightLabel.Text=spotlightTrack!=null&&spotlightTrack.LastPlayed!=default?"Продолжить слушать":"Твоя коллекция";
         SpotlightTitle.Text=spotlightTrack?.Title??"Вся музыка рядом";
         SpotlightArtist.Text=spotlightTrack?.ArtistLabel??"Добавь любимые треки";
         EmptyPanel.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;
-        ListCaption.Text=historyView?$"ПРОСЛУШИВАНИЙ: {state.History.Count}":homeView&&query.Length==0?"Твоя музыка":"Треки";
+        ListCaption.Text=historyView?$"История: {state.History.Count}":homeView&&query.Length==0?"Твоя музыка":"Треки";
+        SortButton.ToolTip="Сортировка: "+SortName(state.SortMode);
         HistoryLogButton.Visibility=HistoryClearButton.Visibility=historyView?Visibility.Visible:Visibility.Collapsed;
         HomeNav.Background=homeView?(Brush)FindResource("Selection"):Brushes.Transparent;
         AllNav.Background=!homeView&&!favoritesOnly&&!historyView&&smartView==null&&groupArtist==null&&groupAlbum==null&&activePlaylist==null?(Brush)FindResource("Selection"):Brushes.Transparent;
@@ -449,8 +511,8 @@ public partial class MainWindow : Window
     private void Favorites_Click(object s,RoutedEventArgs e) { ResetViews(); favoritesOnly=true; SectionTitle.Text="Избранное"; Refresh(); }
     private void Playlist_Changed(object s,SelectionChangedEventArgs e)
     {
-        if(!ready || PlaylistList.SelectedItem is not Playlist p)return;
-        ResetViews(); activePlaylist=p; SectionTitle.Text=p.Name; Refresh();
+        if(!ready||changingPlaylists||PlaylistList.SelectedItem is not Playlist p)return;
+        ResetViews();changingPlaylists=true;PlaylistList.SelectedItem=p;changingPlaylists=false;activePlaylist=p; SectionTitle.Text=p.Name; Refresh();
     }
     private void Search_Changed(object s,TextChangedEventArgs e){if(!ready)return;searchTimer.Stop();searchTimer.Start();}
     private void Add_Click(object s,RoutedEventArgs e)
@@ -481,7 +543,7 @@ public partial class MainWindow : Window
         foreach(var p in paths)
         {
             if(!LibraryTools.IsLocal(p)||!extensions.Contains(Path.GetExtension(p))||!File.Exists(p)||!known.Add(p))continue;
-            var name=Track.ParseName(p);var t=new Track{Path=p,Title=name.Title,Artist=name.Artist};state.Tracks.Add(t);newTracks.Add(t);added++;
+            var name=Track.ParseName(p);var t=new Track{Path=p,Title=name.Title,Artist=name.Artist,AddedAt=DateTime.UtcNow};state.Tracks.Add(t);newTracks.Add(t);added++;
         }
         if(added>0){Save();Refresh();StatusText.Text=$"Добавлено: {added}";await LoadMetadata(newTracks);}
         else if(!playing)StatusText.Text="Новых файлов нет";
@@ -496,7 +558,7 @@ public partial class MainWindow : Window
     {
         var menu=new ContextMenu();
         void Add(string name,RoutedEventHandler handler){var item=new MenuItem{Header=name};item.Click+=handler;menu.Items.Add(item);}
-        Add("Статистика",Statistics_Click);Add("Найти точные дубликаты",Duplicates_Click);Add("Сканировать отслеживаемые папки",async (_,_)=>await ScanFolders());Add("Настройки",Appearance_Click);
+        Add("Статистика",Statistics_Click);Add("Очередь",Queue_Click);Add("Таймер сна",Sleep_Click);Add("Экспорт копии медиатеки",Backup_Click);Add("Объединить с копией медиатеки",Restore_Click);Add("Импорт M3U/M3U8",ImportPlaylist_Click);Add("Найти точные дубликаты",Duplicates_Click);Add("Сканировать отслеживаемые папки",async (_,_)=>await ScanFolders());Add("Настройки",Appearance_Click);
         menu.IsOpen=true;
     }
     private void Statistics_Click(object s,RoutedEventArgs e)
@@ -520,7 +582,7 @@ public partial class MainWindow : Window
     }
     private void Track_RightClick(object s,MouseButtonEventArgs e)
     {
-        if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(TrackList,obj) is ListBoxItem row)row.IsSelected=true;
+        if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(TrackList,obj) is ListBoxItem row){if(!row.IsSelected){TrackList.UnselectAll();row.IsSelected=true;}}
     }
     private void EditTrack_Click(object s,RoutedEventArgs e)
     {
@@ -529,6 +591,87 @@ public partial class MainWindow : Window
             var dialog=new TrackEditWindow(t){Owner=this};
             if(dialog.ShowDialog()==true){Save();Refresh();UpdateNowPlaying();UpdateQueue();}
         }
+    }
+    private static string SortName(string mode)=>mode switch{"title"=>"По названию","artist"=>"По исполнителю","album"=>"По альбому","length"=>"По длительности","added"=>"Недавно добавленные","popular"=>"По популярности",_=>"Исходный порядок"};
+    private void Sort_Click(object s,RoutedEventArgs e)
+    {
+        var menu=new ContextMenu();
+        foreach(var mode in new[]{"default","title","artist","album","length","added","popular"})
+        {
+            var item=new MenuItem{Header=SortName(mode),IsCheckable=true,IsChecked=state.SortMode==mode};item.Click+=(_,_)=>{state.SortMode=mode;Save();Refresh();};menu.Items.Add(item);
+        }
+        menu.IsOpen=true;
+    }
+    private void Playlist_RightClick(object s,MouseButtonEventArgs e)
+    {
+        if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(PlaylistList,obj) is ListBoxItem row)row.IsSelected=true;
+    }
+    private void SavePlaylistFrom(string defaultName,IEnumerable<string> paths)
+    {
+        var copy=paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();var dialog=new NameWindow("Создать плейлист",PlaylistFiles.UniqueName(defaultName,state.Playlists)){Owner=(Window?)queueWindow??this};
+        if(dialog.ShowDialog()!=true)return;
+        var p=new Playlist{Name=PlaylistFiles.UniqueName(dialog.Result,state.Playlists),Paths=copy};state.Playlists.Add(p);RefreshPlaylists();PlaylistList.SelectedItem=p;Save();
+    }
+    private void RenamePlaylist_Click(object s,RoutedEventArgs e)
+    {
+        if(PlaylistList.SelectedItem is not Playlist p)return;
+        var dialog=new NameWindow("Переименовать",p.Name){Owner=this};
+        if(dialog.ShowDialog()!=true)return;
+        if(state.Playlists.Any(other=>other!=p&&Same(other.Name,dialog.Result))){MessageBox.Show("Плейлист с таким названием уже есть.");return;}
+        p.Name=dialog.Result;RefreshPlaylists();if(activePlaylist==p)SectionTitle.Text=p.Name;Save();
+    }
+    private void DuplicatePlaylist_Click(object s,RoutedEventArgs e)
+    {
+        if(PlaylistList.SelectedItem is Playlist p)SavePlaylistFrom(p.Name,p.Paths);
+    }
+    private void PlaylistUp_Click(object s,RoutedEventArgs e)=>MovePlaylistTrack(-1);
+    private void PlaylistDown_Click(object s,RoutedEventArgs e)=>MovePlaylistTrack(1);
+    private void MovePlaylistTrack(int step)
+    {
+        if(activePlaylist==null||TrackList.SelectedItems.Count!=1||TrackList.SelectedItem is not Track t)return;
+        if(state.SortMode!="default"){state.SortMode="default";Refresh();}
+        int i=activePlaylist.Paths.FindIndex(p=>Same(p,t.Path)),j=i+step;
+        if(i<0||j<0||j>=activePlaylist.Paths.Count)return;
+        (activePlaylist.Paths[i],activePlaylist.Paths[j])=(activePlaylist.Paths[j],activePlaylist.Paths[i]);Save();Refresh();
+    }
+    private async void ImportPlaylist_Click(object s,RoutedEventArgs e)
+    {
+        var dialog=new OpenFileDialog{Filter="Плейлисты M3U/M3U8|*.m3u;*.m3u8",Multiselect=false};
+        if(dialog.ShowDialog()!=true)return;
+        try
+        {
+            var result=await Task.Run(()=>PlaylistFiles.Read(dialog.FileName));if(closing)return;
+            if(result.Paths.Count==0){MessageBox.Show($"Нет доступных локальных треков. Пропущено: {result.Skipped}.");return;}
+            await ImportAsync(result.Paths);if(closing)return;
+            var p=new Playlist{Name=PlaylistFiles.UniqueName(Path.GetFileNameWithoutExtension(dialog.FileName),state.Playlists),Paths=result.Paths};
+            state.Playlists.Add(p);RefreshPlaylists();PlaylistList.SelectedItem=p;Save();StatusText.Text=$"Импортировано {p.Paths.Count} · пропущено {result.Skipped}";
+        }
+        catch(Exception ex){MessageBox.Show("Ошибка импорта: "+ex.Message);}
+    }
+    private void ExportPlaylist_Click(object s,RoutedEventArgs e)
+    {
+        if(PlaylistList.SelectedItem is not Playlist p)return;
+        var dialog=new SaveFileDialog{Filter="Плейлист M3U8|*.m3u8",DefaultExt=".m3u8",FileName="SqMusic-playlist.m3u8"};
+        if(dialog.ShowDialog()!=true)return;
+        try{PlaylistFiles.Write(dialog.FileName,p.Paths);StatusText.Text="Плейлист сохранён";}catch(Exception ex){MessageBox.Show(ex.Message);}
+    }
+    private void Backup_Click(object s,RoutedEventArgs e)
+    {
+        var dialog=new SaveFileDialog{Filter="Копия медиатеки JSON|*.json",DefaultExt=".json",FileName="SqMusic-library-"+DateTime.Now.ToString("yyyy-MM-dd")+".json"};
+        if(dialog.ShowDialog()!=true)return;
+        try{SavePlayback();LibraryBackup.Export(dialog.FileName,state);StatusText.Text="Копия медиатеки сохранена";}catch(Exception ex){MessageBox.Show(ex.Message);}
+    }
+    private async void Restore_Click(object s,RoutedEventArgs e)
+    {
+        var dialog=new OpenFileDialog{Filter="Копия медиатеки JSON|*.json"};if(dialog.ShowDialog()!=true)return;
+        try
+        {
+            var incoming=await Task.Run(()=>LibraryBackup.Read(dialog.FileName));if(closing)return;
+            if(MessageBox.Show("Объединить треки, избранное, плейлисты и историю с текущей медиатекой? Текущие настройки и музыка не удаляются. Копия содержит ссылки на файлы, а не аудио.","Sq Music",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            var existing=state.Tracks.ToHashSet();var result=LibraryBackup.Merge(state,incoming);Save();RefreshPlaylists();Refresh();StatusText.Text=$"Добавлено: {result.Tracks} треков, {result.Playlists} плейлистов";
+            await LoadMetadata(state.Tracks.Where(t=>!existing.Contains(t)).ToList());
+        }
+        catch(Exception ex){MessageBox.Show("Ошибка копии: "+ex.Message);}
     }
     private void CreatePlaylist_Click(object s,RoutedEventArgs e)
     {
@@ -542,48 +685,48 @@ public partial class MainWindow : Window
     {
         if(PlaylistList.SelectedItem is not Playlist p)return;
         if(MessageBox.Show($"Удалить плейлист «{p.Name}»? Файлы останутся на компьютере.","Sq Music",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-        {state.Playlists.Remove(p);activePlaylist=null;SectionTitle.Text="Моя музыка";favoritesOnly=false;RefreshPlaylists();Refresh();Save();}
+        {state.Playlists.Remove(p);ResetViews();SectionTitle.Text="Моя музыка";RefreshPlaylists();Refresh();Save();}
     }
     private void AddToPlaylist_Click(object s,RoutedEventArgs e)
     {
-        if(TrackList.SelectedItem is not Track t){StatusText.Text="Выбери трек.";return;}
+        var selected=SelectedTracks();if(selected.Count==0){StatusText.Text="Выбери треки.";return;}
         if(state.Playlists.Count==0){StatusText.Text="Сначала создай плейлист.";return;}
         var menu=new ContextMenu();
         foreach(var p in state.Playlists)
         {
             var item=new MenuItem{Header=p.Name};
-            item.Click+=(_,_)=>{if(!p.Paths.Any(x=>Same(x,t.Path)))p.Paths.Add(t.Path);Save();Refresh();StatusText.Text="Добавлено в «"+p.Name+"»";};
+            item.Click+=(_,_)=>{foreach(var t in selected)if(!p.Paths.Any(x=>Same(x,t.Path)))p.Paths.Add(t.Path);Save();Refresh();StatusText.Text="Добавлено в «"+p.Name+"»";};
             menu.Items.Add(item);
         }
         menu.IsOpen=true;
     }
     private void ToggleFavorite_Click(object s,RoutedEventArgs e)
     {
-        if(TrackList.SelectedItem is not Track t)return;
-        t.Favorite=!t.Favorite;Save();Refresh();
+        var selected=SelectedTracks();if(selected.Count==0)return;bool favorite=selected.Any(t=>!t.Favorite);foreach(var t in selected)t.Favorite=favorite;Save();Refresh();
     }
     private void Remove_Click(object s,RoutedEventArgs e)
     {
+        var selected=SelectedTracks();if(selected.Count==0)return;
+        var paths=selected.Select(t=>t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         CancelPending();
-        if(TrackList.SelectedItem is not Track t)return;
-        if(activePlaylist!=null)activePlaylist.Paths.RemoveAll(p=>Same(p,t.Path));
-        else if(favoritesOnly)t.Favorite=false;
-        else if(historyView){state.History.RemoveAll(h=>Same(h.Path,t.Path));t.LastPlayed=default;t.PlayCount=0;}
+        if(activePlaylist!=null)activePlaylist.Paths.RemoveAll(paths.Contains);
+        else if(favoritesOnly)foreach(var t in selected)t.Favorite=false;
+        else if(historyView){state.History.RemoveAll(h=>paths.Contains(h.Path));foreach(var t in selected){t.LastPlayed=default;t.PlayCount=0;}}
         else
         {
-            if(MessageBox.Show("Убрать трек из медиатеки? Сам файл не будет удалён.","Sq Music",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            state.Tracks.Remove(t);state.History.RemoveAll(h=>Same(h.Path,t.Path));foreach(var p in state.Playlists)p.Paths.RemoveAll(x=>Same(x,t.Path));queue.Remove(t);
-            if(current==t){StopPlayback();current=null;resumePosition=0;UpdateTime();UpdateNowPlaying();}UpdateQueue();SavePlayback();
+            if(MessageBox.Show($"Убрать {selected.Count} трек(ов) из медиатеки? Файлы останутся на компьютере.","Sq Music",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            state.Tracks.RemoveAll(t=>paths.Contains(t.Path));state.History.RemoveAll(h=>paths.Contains(h.Path));foreach(var p in state.Playlists)p.Paths.RemoveAll(paths.Contains);queue.RemoveAll(t=>paths.Contains(t.Path));
+            if(current!=null&&paths.Contains(current.Path)){StopPlayback();current=null;resumePosition=0;UpdateTime();UpdateNowPlaying();}UpdateQueue();SavePlayback();
         }
         Save();Refresh();
     }
-    private void Track_DoubleClick(object s,MouseButtonEventArgs e)=>PlaySelection();
+    private void Track_DoubleClick(object s,MouseButtonEventArgs e){if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(TrackList,obj) is ListBoxItem)PlaySelection();}
     private void PlaySelected_Click(object s,RoutedEventArgs e)=>PlaySelection();
     private void PlaySelection()
     {
         var t=TrackList.SelectedItem as Track ?? visible.FirstOrDefault();
         if(t==null)return;
-        queue=visible.ToList(); Start(t);
+        PrepareQueue(TrackList.SelectedItems.Count>1?SelectedTracks():visible,t);Start(t);
     }
     private void Start(Track t,bool crossfade=false,bool record=true)
     {
@@ -654,8 +797,7 @@ public partial class MainWindow : Window
         if(total<2*state.CrossfadeSeconds+1||remaining<=.15||remaining>state.CrossfadeSeconds)return;
         int index=queue.IndexOf(current!);if(index<0)return;
         Track? next=null;
-        if(shuffle){var choices=queue.Where(t=>t!=current&&File.Exists(t.Path)).ToList();if(choices.Count>0)next=choices[Random.Shared.Next(choices.Count)];}
-        else if(index+1<queue.Count&&File.Exists(queue[index+1].Path))next=queue[index+1];
+        if(index+1<queue.Count&&File.Exists(queue[index+1].Path))next=queue[index+1];
         if(next==null||next.Length>0&&next.Length<2*state.CrossfadeSeconds+1)return;
         fadeDuration=Math.Max(.15,remaining);Start(next,true);
     }
@@ -711,7 +853,7 @@ public partial class MainWindow : Window
     }
     private void PlayPause_Click(object s,RoutedEventArgs e)
     {
-        if(current==null){PlaySelection();return;}
+        if(current==null){if(queue.Count>0)Start(queue[0]);else PlaySelection();return;}
         if(output==null){double pos=resumePosition;Start(current);if(reader!=null&&pos>0)ApplySeek(pos);return;}
         if(playing){FinishFade();output?.Pause();}else output?.Play();
         playing=!playing;tray?.Update(current?.Title,playing);PlayButton.Content=playing?"\uE769":"\uE768";UpdateSpectrumActivity();SavePlayback();
@@ -725,14 +867,14 @@ public partial class MainWindow : Window
     {
         if(queue.Count==0){StopPlayback();UpdateTime();return;}
         int index=queue.IndexOf(current!);
-        if(shuffle&&queue.Count>1){int n;do{n=Random.Shared.Next(queue.Count);}while(n==index);Start(queue[n]);return;}
+        
         int next=index<0?0:index+step;
         if(next<0||next>=queue.Count){StopPlayback();StatusText.Text="Очередь завершена";UpdateTime();return;}
         Start(queue[next]);
     }
     private void Prev_Click(object s,RoutedEventArgs e)=>Navigate(-1);
     private void Next_Click(object s,RoutedEventArgs e)=>Navigate(1);
-    private void Shuffle_Click(object s,RoutedEventArgs e){CancelPending();shuffle=!shuffle;ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");SavePlayback();StatusText.Text=shuffle?"Случайный порядок включён":"Случайный порядок выключен";}
+    private void Shuffle_Click(object s,RoutedEventArgs e){CancelPending();shuffle=!shuffle;if(shuffle)PlaybackTools.ShuffleUpcoming(queue,current);UpdateQueue();ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");SavePlayback();StatusText.Text=shuffle?"Случайный порядок включён":"Случайный порядок выключен";}
     private void Repeat_Click(object s,RoutedEventArgs e){CancelPending();repeat=!repeat;RepeatButton.Foreground=repeat?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");SavePlayback();StatusText.Text=repeat?"Повтор включён":"Повтор выключен";}
     private void Volume_Changed(object s,RoutedPropertyChangedEventArgs<double> e)
     {if(!ready)return;state.Volume=e.NewValue;if(output!=null&&fadingOutput==null)output.Volume=(float)e.NewValue;saveTimer.Stop();saveTimer.Start();}
@@ -781,7 +923,9 @@ public partial class MainWindow : Window
     }
     private void Window_KeyDown(object s,KeyEventArgs e)
     {
+        if(e.Key==Key.F&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){SearchBox.Focus();SearchBox.SelectAll();e.Handled=true;return;}
         if(e.OriginalSource is TextBox || e.OriginalSource is Slider)return;
+        if(e.Key==Key.Space&&e.OriginalSource is not Button){PlayPause_Click(s,e);e.Handled=true;return;}
         if(e.Key==Key.MediaPlayPause){PlayPause_Click(s,e);e.Handled=true;}
         else if(e.Key==Key.MediaNextTrack){Navigate(1);e.Handled=true;}
         else if(e.Key==Key.MediaPreviousTrack){Navigate(-1);e.Handled=true;}
