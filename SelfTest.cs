@@ -28,6 +28,13 @@ internal static class SelfTest
         old.Theme="Океан";old.Visualizer=false;old.Tracks[0].LyricsPath="demo.lrc";
         var newer=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(old))!;
         Check(newer.Theme=="Океан"&&!newer.Visualizer&&newer.Tracks[0].LyricsPath=="demo.lrc","Appearance and lyric path roundtrip");
+        var upgraded=Equalizer.UpgradeGains([2,3,4,5,6]);
+        Check(upgraded.Length==10&&upgraded[0]==2&&upgraded[3]==3&&upgraded[5]==4&&upgraded[9]==6,"Five to ten band EQ migration");
+        Check(Equalizer.UpgradeGains(new float[10]).All(x=>x==0),"Flat EQ defaults");
+        Check(AudioLevel.GainDb(.01,.1)==6&&AudioLevel.GainDb(.5,.99)<-8&&AudioLevel.GainDb(0,0)==0,"Bounded RMS normalization");
+        newer.BassBoost=3;newer.Normalize=true;newer.CrossfadeSeconds=2;newer.GlobalKeys=true;
+        var release=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(newer))!;
+        Check(release.BassBoost==3&&release.Normalize&&release.CrossfadeSeconds==2&&release.GlobalKeys,"1.0 sound and Windows settings roundtrip");
         File.WriteAllLines(path,passed);
     }
 }

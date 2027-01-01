@@ -50,7 +50,11 @@ public sealed class LibraryState
     public double CurrentPosition { get; set; }
     public bool Shuffle { get; set; }
     public bool Repeat { get; set; }
-    public float[] Gains { get; set; } = new float[5];
+    public float[] Gains { get; set; } = new float[10];
+    public float BassBoost { get; set; }
+    public bool Normalize { get; set; }
+    public int CrossfadeSeconds { get; set; }
+    public bool GlobalKeys { get; set; }
     public double Volume { get; set; } = .65;
     public string Theme { get; set; } = "Аметист";
     public bool AutoAccent { get; set; } = true;
