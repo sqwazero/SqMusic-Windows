@@ -7,6 +7,7 @@ internal static class SelfTest
     private sealed class TestSamples(float[] data,int rate=44100,int channels=1):ISampleProvider
     {
         private int index;
+        public long FramePosition{get=>index/channels;set=>index=(int)Math.Clamp(value*channels,0,data.Length);}
         public WaveFormat WaveFormat{get;}=WaveFormat.CreateIeeeFloatWaveFormat(rate,channels);
         public int Read(float[] buffer,int offset,int count){int n=Math.Min(count,data.Length-index);Array.Copy(data,index,buffer,offset,n);index+=n;return n;}
     }
@@ -36,7 +37,23 @@ internal static class SelfTest
         var newer=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(old))!;
         Check(newer.Theme=="Океан"&&!newer.Visualizer&&newer.Tracks[0].LyricsPath=="demo.lrc","Appearance and lyric path roundtrip");
         var upgraded=Equalizer.UpgradeGains([2,3,4,5,6]);
-        Check(upgraded.Length==10&&upgraded[0]==2&&upgraded[3]==3&&upgraded[5]==4&&upgraded[9]==6,"Five to ten band EQ migration");
+        Check(upgraded.Length==15&&upgraded[0]==2&&upgraded[5]==3&&upgraded[8]==4&&upgraded[11]==5&&upgraded[14]==6,"Five to fifteen band EQ migration");
+        var ten=Equalizer.UpgradeGains([1,2,3,4,5,6,7,8,7,6]);
+        Check(ten.Length==15&&ten[5]==4&&ten[8]==6&&ten[11]==8&&ten[14]==6,"Ten to fifteen band EQ migration");
+        Check(Equalizer.UpgradeGains(Enumerable.Repeat(float.NaN,15).ToArray()).All(x=>x==0),"EQ sanitizes invalid gains");
+        var eqTest=new Equalizer(new TestSamples(Enumerable.Repeat(.5f,128).ToArray(),8000),Enumerable.Repeat(8f,15).ToArray(),8);
+        var eqBuffer=new float[128];Check(eqTest.Read(eqBuffer,0,eqBuffer.Length)==128&&eqBuffer.All(float.IsFinite),"EQ handles high boost and low sample rate");
+        var limiter=new PeakLimiter(new TestSamples([2f,1f,-4f,-2f,float.NaN,float.PositiveInfinity],44100,2));
+        var limited=new float[6];Check(limiter.Read(limited,0,6)==6&&limited.All(x=>float.IsFinite(x)&&Math.Abs(x)<=PeakLimiter.Ceiling)&&Math.Abs(limited[1]/limited[0]-.5)<.001,"Peak limiter bounds samples and preserves stereo balance");
+        Check(Math.Abs(AudioLevel.GatedRms([0,.000001,.04,.04])-.2)<.00001&&AudioLevel.GatedRms([0,0])==0,"RMS gate excludes silence");
+        Check(RepeatNavigation.Migrate(-1,true)==RepeatMode.One&&RepeatNavigation.Migrate(-1,false)==RepeatMode.Off&&RepeatNavigation.Migrate(2,false)==RepeatMode.All,"Legacy repeat migration");
+        Check(RepeatNavigation.Next(3,2,1,true,_=>true).Index==0&&RepeatNavigation.Next(3,0,-1,true,_=>true).Index==2,"Repeat queue wraps both directions");
+        Check(RepeatNavigation.Next(3,2,1,false,_=>true).Index==-1&&RepeatNavigation.Next(3,2,1,true,_=>false)==(-1,3),"Queue repeat bounded when files missing");
+        Check(RepeatNavigation.ValidRange(1,2,3)&&!RepeatNavigation.ValidRange(1,1.9,3)&&!RepeatNavigation.ValidRange(1,4,3),"Loop validates range and track length");
+        var loopSource=new TestSamples(Enumerable.Range(0,16).Select(x=>(float)x).ToArray(),4);
+        var loop=new SegmentLoopProvider(loopSource,()=>loopSource.FramePosition,x=>loopSource.FramePosition=x);loop.SetRange(1,2);
+        var loopBuffer=new float[10];Check(loop.Read(loopBuffer,0,10)==10&&loopBuffer.SequenceEqual(new float[]{4,5,6,7,4,5,6,7,4,5}),"A-B loop fills buffer across sample boundaries");
+        loop.SetRange(null,null);Check(loop.Read(loopBuffer,0,2)==2&&loopBuffer[0]==6&&loopBuffer[1]==7,"Clearing loop resumes linear playback");
         Check(Equalizer.UpgradeGains(new float[10]).All(x=>x==0),"Flat EQ defaults");
         Check(AudioLevel.GainDb(.01,.1)==6&&AudioLevel.GainDb(.5,.99)<-8&&AudioLevel.GainDb(0,0)==0,"Bounded RMS normalization");
         newer.BassBoost=3;newer.Normalize=true;newer.CrossfadeSeconds=2;newer.GlobalKeys=true;

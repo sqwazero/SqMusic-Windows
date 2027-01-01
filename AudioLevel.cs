@@ -1,6 +1,6 @@
 using NAudio.Wave;
 namespace SqMusic;
-// A bounded, approximate RMS scan (not a LUFS or ReplayGain measurement).
+// A bounded, gated RMS estimate; not LUFS, ReplayGain or true-peak analysis.
 public static class AudioLevel
 {
     public static float GainDb(double rms,double peak)
@@ -10,16 +10,25 @@ public static class AudioLevel
         var peakLimit=peak>.0001?20*Math.Log10(.95/peak):6;
         return (float)Math.Clamp(Math.Min(desired,peakLimit),-12,6);
     }
+    internal static double GatedRms(IEnumerable<double> powers)
+    {
+        var values=powers.Where(p=>double.IsFinite(p)&&p>=0).ToArray();
+        if(values.Length==0)return 0;
+        // Exclude silence and segments more than 20 dB below the strongest.
+        var gate=Math.Max(1e-8,values.Max()*.01);
+        var audible=values.Where(p=>p>=gate).ToArray();
+        return audible.Length==0?0:Math.Sqrt(audible.Average());
+    }
     public static float Scan(string path,CancellationToken cancel)
     {
         using var r=new AudioFileReader(path);double duration=r.TotalTime.TotalSeconds;
         if(duration<=0)return 0;
         int channels=r.WaveFormat.Channels;int target=r.WaveFormat.SampleRate*channels;
-        var buffer=new float[Math.Max(channels,Math.Min(8192,target)/channels*channels)];double sum=0,peak=0;long total=0;
-        int segments=Math.Clamp((int)(duration/12)+1,1,10);
+        var buffer=new float[Math.Max(channels,Math.Min(8192,target)/channels*channels)];
+        var power=new List<double>();double peak=0;int segments=Math.Clamp((int)(duration/12)+1,1,16);
         for(int i=0;i<segments;i++)
         {
-            cancel.ThrowIfCancellationRequested();
+            cancel.ThrowIfCancellationRequested();double sum=0;long total=0;
             r.CurrentTime=TimeSpan.FromSeconds(Math.Max(0,(duration-1)*(i+.5)/segments));
             int left=target;
             while(left>0)
@@ -28,8 +37,9 @@ public static class AudioLevel
                 for(int j=0;j<read;j++){double x=buffer[j];if(!double.IsFinite(x))continue;sum+=x*x;peak=Math.Max(peak,Math.Abs(x));total++;}
                 left-=read;
             }
+            if(total>0)power.Add(sum/total);
         }
-        return total==0?0:GainDb(Math.Sqrt(sum/total),peak);
+        return GainDb(GatedRms(power),peak);
     }
 }
 public sealed class GainProvider : ISampleProvider
@@ -39,15 +49,37 @@ public sealed class GainProvider : ISampleProvider
     private volatile float target=1;
     public GainProvider(ISampleProvider source)=>this.source=source;
     public WaveFormat WaveFormat=>source.WaveFormat;
-    public void SetDb(float db)=>target=(float)Math.Pow(10,Math.Clamp(db,-12,6)/20);
+    public void SetDb(float db)=>target=float.IsFinite(db)?(float)Math.Pow(10,Math.Clamp(db,-12,6)/20):1;
     public int Read(float[] buffer,int offset,int count)
     {
-        int n=source.Read(buffer,offset,count);
-        float step=1f/Math.Max(1,WaveFormat.SampleRate*WaveFormat.Channels/8);
-        for(int i=0;i<n;i++)
+        int n=source.Read(buffer,offset,count),channels=WaveFormat.Channels;
+        float step=1f/Math.Max(1,WaveFormat.SampleRate/8);
+        for(int i=0;i<n;i+=channels)
         {
             current+=Math.Clamp(target-current,-step,step);
-            buffer[offset+i]=Math.Clamp(buffer[offset+i]*current,-1f,1f);
+            for(int c=0;c<channels&&i+c<n;c++)buffer[offset+i+c]*=current;
+        }
+        return n;
+    }
+}
+internal sealed class PeakLimiter : ISampleProvider
+{
+    internal const float Ceiling=.97f;
+    private readonly ISampleProvider source;
+    private readonly float release;
+    private float gain=1;
+    public WaveFormat WaveFormat=>source.WaveFormat;
+    internal PeakLimiter(ISampleProvider source){this.source=source;release=1f/(Math.Max(1,WaveFormat.SampleRate)*.12f);}
+    public int Read(float[] buffer,int offset,int count)
+    {
+        var n=source.Read(buffer,offset,count);var channels=WaveFormat.Channels;
+        for(int i=0;i<n;i+=channels)
+        {
+            int frame=Math.Min(channels,n-i);float peak=0;
+            for(int c=0;c<frame;c++){ref float v=ref buffer[offset+i+c];if(!float.IsFinite(v))v=0;peak=Math.Max(peak,Math.Abs(v));}
+            float target=peak>Ceiling?Ceiling/peak:1;
+            gain=Math.Min(target,gain+release); // linked channels, immediate attack, gentle recovery
+            for(int c=0;c<frame;c++)buffer[offset+i+c]=Math.Clamp(buffer[offset+i+c]*gain,-Ceiling,Ceiling);
         }
         return n;
     }

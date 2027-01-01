@@ -67,7 +67,8 @@ public sealed class LibraryState
     public double CurrentPosition { get; set; }
     public bool Shuffle { get; set; }
     public bool Repeat { get; set; }
-    public float[] Gains { get; set; } = new float[10];
+    public int RepeatMode {get;set;}=-1;
+    public float[] Gains { get; set; } = new float[15];
     public float BassBoost { get; set; }
     public bool Normalize { get; set; }
     public int CrossfadeSeconds { get; set; }
