@@ -111,9 +111,24 @@ internal static class SelfTest
             var report=db.Report(today.AddDays(-6),today,false);
             Check(report.Seconds==10002&&report.Periods.Count==7&&report.Tracks[0].Seconds==3,"SQLite 10,000 rows, duration totals and aggregation");
             db.SaveTempo("demo",1,120);Check(db.ReadTempo("demo",1)==120&&db.ReadTempo("demo",2)==null,"SQLite tempo cache invalidation");
+            db.MovePath(large[0].Path,"moved.mp3");Check(db.Report(today,today,false).Seconds==10002&&db.Report(today,today,false).Tracks[0].Seconds==3,"SQLite relink preserves listening totals");
             db.Clear();Check(db.Report(today,today,false).Seconds==0,"SQLite clear listening statistics");
             passed.Add($"PERF SQLite 10,000 rows and queries: {watch.ElapsedMilliseconds} ms");
         }finally{Directory.Delete(folder3,true);}
+        var searchTrack=new Track{Title="Ёлки — огни",Artist="Полярный свет",Album="Моменты",Path="night_city.mp3"};
+        Check(LibrarySearch.Filter([searchTrack],"СВЕТ елки").Single()==searchTrack&&LibrarySearch.Filter([searchTrack],"city полярный").Single()==searchTrack,"Multiword search across fields and ё/е");
+        Check(!LibrarySearch.Filter([searchTrack],"нет елки").Any(),"Search requires every word");
+        watch.Restart();Check(LibrarySearch.Filter(large,"artist 42").Count()>0,"10,000 track multiword search");passed.Add($"PERF 10,000 track search: {watch.ElapsedMilliseconds} ms");
+        string folder4=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder4);
+        try{
+            string oldPath=Path.Combine(folder4,"old.mp3"),newPath=Path.Combine(folder4,"new.mp3");
+            File.WriteAllBytes(newPath,[1]);
+            var moved=new Track{Path=oldPath,Favorite=true,PlayCount=3,Bpm=123,BpmStamp=17};
+            var repair=new LibraryState{Tracks=[moved],Playlists=[new Playlist{Name="Mix",Paths=[oldPath]}],CurrentPath=oldPath,Queue=[oldPath],History=[new(oldPath,DateTime.UtcNow)]};
+            Check(LibraryRepair.Relink(repair,moved,newPath)&&repair.Playlists[0].Paths[0]==newPath&&repair.CurrentPath==newPath&&repair.Queue[0]==newPath&&repair.History[0].Path==newPath&&moved.Favorite&&moved.PlayCount==3&&moved.Bpm==0,"Relink preserves references and clears stale tempo");
+            var dupTrack=new Track{Path=oldPath};repair.Tracks.Add(dupTrack);
+            Check(!LibraryRepair.Relink(repair,dupTrack,newPath)&&!LibraryRepair.Relink(repair,dupTrack,"https://example.org/song.mp3"),"Relink rejects duplicate and remote files");
+        }finally{Directory.Delete(folder4,true);}
         File.WriteAllLines(path,passed);
     }
 }

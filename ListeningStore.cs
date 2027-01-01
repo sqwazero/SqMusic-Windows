@@ -47,6 +47,13 @@ internal sealed class ListeningStore
         var artists=Query("SELECT artist,SUM(seconds) FROM listening WHERE day BETWEEN $start AND $end GROUP BY artist ORDER BY 2 DESC LIMIT 10;");
         return new(totals.Sum(x=>x.Seconds),full,tracks,artists);
     }
+    internal void MovePath(string oldPath,string newPath)
+    {
+        if(oldPath==newPath)return;
+        using var db=Open();using var tx=db.BeginTransaction();using var cmd=db.CreateCommand();cmd.Transaction=tx;
+        cmd.CommandText="INSERT INTO listening(day,path,title,artist,seconds) SELECT day,$new,title,artist,seconds FROM listening WHERE path=$old ON CONFLICT(day,path) DO UPDATE SET seconds=seconds+excluded.seconds; DELETE FROM listening WHERE path=$old; DELETE FROM tempo WHERE path=$old OR path=$new;";
+        cmd.Parameters.AddWithValue("$new",newPath);cmd.Parameters.AddWithValue("$old",oldPath);cmd.ExecuteNonQuery();tx.Commit();
+    }
     internal void Clear(){using var db=Open();using var cmd=db.CreateCommand();cmd.CommandText="DELETE FROM listening;";cmd.ExecuteNonQuery();}
     internal double? ReadTempo(string path,long stamp)
     {
