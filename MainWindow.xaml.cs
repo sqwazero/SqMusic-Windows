@@ -133,13 +133,13 @@ public partial class MainWindow : Window
     private void UpdateResponsiveLayout()
     {
         if(!ready)return;
-        bool show=!rightHidden&&ActualWidth>=1050&&ActualHeight>=650;
+        bool show=!rightHidden&&ActualWidth>=1000&&ActualHeight>=650;
         RightPanel.Visibility=show?Visibility.Visible:Visibility.Collapsed;
-        RightColumn.Width=new GridLength(show?292:0);
+        RightColumn.Width=new GridLength(show?272:0);
     }
     private void ToggleRight_Click(object s,RoutedEventArgs e)
     {
-        if(ActualWidth<1050||ActualHeight<650){if(!focusMode)Focus_Click(s,e);return;}
+        if(ActualWidth<1000||ActualHeight<650){if(!focusMode)Focus_Click(s,e);return;}
         rightHidden=!rightHidden;UpdateResponsiveLayout();
     }
     private void Spotlight_Click(object s,RoutedEventArgs e)
@@ -339,7 +339,7 @@ public partial class MainWindow : Window
         Spotlight.Visibility=homeView&&query.Length==0?Visibility.Visible:Visibility.Collapsed;
         spotlightTrack=homeView?visible.FirstOrDefault():null;
         SpotlightArt.Source=spotlightTrack?.Artwork;
-        SpotlightLabel.Text=spotlightTrack?.LastPlayed!=default(DateTime)&&spotlightTrack!=null?"Продолжить слушать":"Твоя коллекция";
+        SpotlightLabel.Text=spotlightTrack!=null&&spotlightTrack.LastPlayed!=default?"Продолжить слушать":"Твоя коллекция";
         SpotlightTitle.Text=spotlightTrack?.Title??"Вся музыка рядом";
         SpotlightArtist.Text=spotlightTrack?.ArtistLabel??"Добавь любимые треки";
         EmptyPanel.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;

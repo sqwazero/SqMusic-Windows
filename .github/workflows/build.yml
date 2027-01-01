@@ -39,14 +39,14 @@ jobs:
           path: publish/SqMusic.exe
           if-no-files-found: error
       - name: Render WPF interface preview
-        continue-on-error: true
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force previews | Out-Null
           $preview = (Resolve-Path previews).Path
           $process = Start-Process -FilePath (Resolve-Path publish/SqMusic.exe).Path -ArgumentList @('--preview', ('"' + $preview + '"')) -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw "Preview timed out" }
-          if (!(Test-Path previews/SqMusic-1.1-main.png)) { if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt }; throw "Preview not rendered" }
+          if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt; throw "Preview failed" }
+          foreach ($name in @("main","library","compact","focus","audio","themes")) { if (!(Test-Path "previews/SqMusic-1.1-$name.png")) { throw "Preview missing: $name" } }
       - uses: actions/upload-artifact@v4
         with:
           name: SqMusic-1.1-screenshots

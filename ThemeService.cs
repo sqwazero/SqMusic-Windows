@@ -31,14 +31,14 @@ public static class ThemeService
                 if(data[i+3]<128||max<.16||delta<.09)continue;
                 double hue=max==r?(g-b)/delta:max==g?2+(b-r)/delta:4+(r-g)/delta;
                 if(hue<0)hue+=6;int bin=Math.Clamp((int)(hue*2),0,11);
-                double weight=delta*(.3+max);w[bin]+=weight;rs[bin]+=weight*data[i+2];gs[bin]+=weight*data[i+1];bs[bin]+=weight*data[i];
+                double weight=delta*delta*(.3+max);w[bin]+=weight;rs[bin]+=weight*data[i+2];gs[bin]+=weight*data[i+1];bs[bin]+=weight*data[i];
             }
             int top=Array.IndexOf(w,w.Max());if(w[top]<.01)return fallback;
             return Color.FromRgb((byte)(rs[top]/w[top]),(byte)(gs[top]/w[top]),(byte)(bs[top]/w[top]));
         }
         catch{return fallback;}
     }
-    public static Color Accent(Color seed)=>Blend(seed,Colors.White,.44);
+    public static Color Accent(Color seed)=>Blend(seed,Colors.White,.36);
     public static void Apply(string? theme,BitmapSource? artwork,bool auto)
     {
         var seed=Preset(theme);if(auto)seed=ArtworkColor(artwork,seed);
