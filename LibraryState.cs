@@ -13,9 +13,13 @@ public sealed class Track
     public double Length { get; set; }
     public bool Favorite { get; set; }
     public bool Online { get; set; }
+    public bool Radio { get; set; }
+    public string SourcePage { get; set; } = "";
+    public string SourceDetail { get; set; } = "";
+    public int PlayCount { get; set; }
     public DateTime LastPlayed { get; set; }
     [JsonIgnore] public BitmapSource? Artwork { get; set; }
-    [JsonIgnore] public string SourceLabel => Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
+    [JsonIgnore] public string SourceLabel => Radio ? "Радио · HTTPS" : Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
     [JsonIgnore] public string FavoriteMark => Favorite ? "♥" : "";
     [JsonIgnore] public string ArtistLabel => string.IsNullOrWhiteSpace(Artist) ? (Online ? "Онлайн" : "Неизвестный исполнитель") : Artist;
     [JsonIgnore] public string AlbumLabel => string.IsNullOrWhiteSpace(Album) ? "—" : Album;
@@ -34,11 +38,13 @@ public sealed class Playlist
     public List<string> Paths { get; set; } = [];
     public override string ToString() => Name;
 }
+public sealed record HistoryEntry(string Path,DateTime PlayedAt);
 public sealed class LibraryState
 {
     public List<Track> Tracks { get; set; } = [];
     public List<Playlist> Playlists { get; set; } = [];
     public List<string> Queue { get; set; } = [];
+    public List<HistoryEntry> History { get; set; } = [];
     public string? CurrentPath { get; set; }
     public double CurrentPosition { get; set; }
     public bool Shuffle { get; set; }

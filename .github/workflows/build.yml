@@ -20,6 +20,14 @@ jobs:
         run: dotnet build SqMusic.csproj -c Release -r win-x64 --no-restore
       - name: Publish portable EXE
         run: dotnet publish SqMusic.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -o publish
+      - name: Run catalog and library tests
+        shell: pwsh
+        run: |
+          $log = Join-Path (Get-Location) 'self-test.txt'
+          $process = Start-Process -FilePath (Resolve-Path publish/SqMusic.exe).Path -ArgumentList @('--self-test', ('"' + $log + '"')) -PassThru
+          if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Tests timed out" }
+          if (Test-Path $log) { Get-Content $log }
+          if ($process.ExitCode -ne 0 -or !(Test-Path $log)) { throw "Self-test failed" }
       - name: Verify executable
         shell: pwsh
         run: |
@@ -38,9 +46,9 @@ jobs:
           $preview = (Resolve-Path previews).Path
           $process = Start-Process -FilePath (Resolve-Path publish/SqMusic.exe).Path -ArgumentList @('--preview', ('"' + $preview + '"')) -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw "Preview timed out" }
-          if (!(Test-Path previews/SqMusic-0.2-main.png)) { if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt }; throw "Preview not rendered" }
+          if (!(Test-Path previews/SqMusic-0.3-main.png)) { if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt }; throw "Preview not rendered" }
       - uses: actions/upload-artifact@v4
         with:
-          name: SqMusic-0.2-screenshots
+          name: SqMusic-0.3-screenshots
           path: previews/*.png
           if-no-files-found: warn
