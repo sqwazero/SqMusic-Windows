@@ -1,14 +1,32 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media.Imaging;
+using System.Text.RegularExpressions;
 namespace SqMusic;
 public sealed class Track
 {
     public string Path { get; set; } = "";
     public string Title { get; set; } = "";
+    public string Artist { get; set; } = "";
+    public string Album { get; set; } = "";
+    public double Length { get; set; }
     public bool Favorite { get; set; }
     public bool Online { get; set; }
-    public string SourceLabel => Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
-    public string FavoriteMark => Favorite ? "♥" : "";
+    public DateTime LastPlayed { get; set; }
+    [JsonIgnore] public BitmapSource? Artwork { get; set; }
+    [JsonIgnore] public string SourceLabel => Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
+    [JsonIgnore] public string FavoriteMark => Favorite ? "♥" : "";
+    [JsonIgnore] public string ArtistLabel => string.IsNullOrWhiteSpace(Artist) ? (Online ? "Онлайн" : "Неизвестный исполнитель") : Artist;
+    [JsonIgnore] public string AlbumLabel => string.IsNullOrWhiteSpace(Album) ? "—" : Album;
+    [JsonIgnore] public string LengthLabel => Length > 0 ? TimeSpan.FromSeconds(Length).ToString(Length>=3600?@"h\:mm\:ss":@"m\:ss") : "—";
+    public static (string Title,string Artist) ParseName(string path)
+    {
+        string clean=Regex.Replace(System.IO.Path.GetFileNameWithoutExtension(path),@"[_\s]+"," ").Trim();
+        clean=Regex.Replace(clean,@"\s+\d{6,}$","").Trim();
+        var parts=clean.Split(" - ",2,StringSplitOptions.TrimEntries);
+        return parts.Length==2?(parts[1],parts[0]):(clean,"");
+    }
 }
 public sealed class Playlist
 {
@@ -20,6 +38,11 @@ public sealed class LibraryState
 {
     public List<Track> Tracks { get; set; } = [];
     public List<Playlist> Playlists { get; set; } = [];
+    public List<string> Queue { get; set; } = [];
+    public string? CurrentPath { get; set; }
+    public double CurrentPosition { get; set; }
+    public bool Shuffle { get; set; }
+    public bool Repeat { get; set; }
     public float[] Gains { get; set; } = new float[5];
     public double Volume { get; set; } = .65;
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
