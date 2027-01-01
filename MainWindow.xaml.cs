@@ -1009,7 +1009,7 @@ public partial class MainWindow : Window
         try
         {
             if(!LibraryTools.IsLocal(t.Path)||!File.Exists(t.Path))throw new FileNotFoundException("Файл перемещён или удалён.");
-            reader=new AudioFileReader(t.Path);if(startAt>0)reader.CurrentTime=TimeSpan.FromSeconds(Math.Clamp(startAt,0,reader.TotalTime.TotalSeconds));
+            reader=new AudioFileReader(t.Path);if(loopA is double a&&loopB is double b&&!RepeatNavigation.ValidRange(a,b,reader.TotalTime.TotalSeconds))ClearSegment();if(startAt>0)reader.CurrentTime=TimeSpan.FromSeconds(Math.Clamp(startAt,0,reader.TotalTime.TotalSeconds));
             loopProvider=new SegmentLoopProvider(reader);loopProvider.SetRange(loopA,loopB);eq=new Equalizer(loopProvider,state.Gains,state.BassBoost);
             gainProvider=new GainProvider(eq);
             lastSpeed=state.Speed;
@@ -1140,7 +1140,7 @@ public partial class MainWindow : Window
     }
     private void EndTrack()
     {
-        if(loopA is double a&&loopB!=null&&current!=null){Start(current,record:false,startAt:a);return;}
+        if(loopA!=null&&loopB!=null){ClearSegment();StopPlayback();StatusText.Text="Не удалось продолжить отрезок A–B";UpdateTime();SavePlayback();return;}
         if(repeatMode==RepeatMode.One&&current!=null){Start(current);return;}
         Navigate(1);
     }

@@ -176,6 +176,16 @@ internal static class SelfTest
         try{
             string wav=Path.Combine(folder5,"test.wav");
             using(var writer=new WaveFileWriter(wav,new WaveFormat(44100,16,1))){var bytes=new byte[88200];writer.Write(bytes,0,bytes.Length);}
+            string segmentPath=Path.Combine(folder5,"segment.wav");
+            using(var writer=new WaveFileWriter(segmentPath,new WaveFormat(8000,16,1)))
+            {
+                var pcm=new byte[48000];for(int i=0;i<24000;i++){short value=(short)(1000*(i/8000+1));pcm[i*2]=(byte)value;pcm[i*2+1]=(byte)(value>>8);}writer.Write(pcm,0,pcm.Length);
+            }
+            using(var audio=new AudioFileReader(segmentPath))
+            {
+                var segment=new SegmentLoopProvider(audio);segment.SetRange(1,2);var data=new float[9000];
+                Check(segment.Read(data,0,data.Length)==data.Length&&data.All(x=>Math.Abs(x-2000f/32768)<.0001),"A-B repeat through real PCM WAV decoder");
+            }
             var original=File.ReadAllBytes(wav);
             var backup=TagWriter.Write(wav,new("Demo","Artist","Album","Genre",2026,3));
             var info=Metadata.Read(wav,false);Check(File.ReadAllBytes(backup).SequenceEqual(original)&&info.Title=="Demo"&&info.Artist=="Artist"&&info.Album=="Album"&&info.Year==2026&&info.TrackNumber==3,"WAV tag edit keeps exact backup and reads tags");
