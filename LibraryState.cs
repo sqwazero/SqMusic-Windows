@@ -12,17 +12,17 @@ public sealed class Track
     public string Album { get; set; } = "";
     public double Length { get; set; }
     public bool Favorite { get; set; }
-    public bool Online { get; set; }
-    public bool Radio { get; set; }
-    public string SourcePage { get; set; } = "";
-    public string SourceDetail { get; set; } = "";
+    // These legacy flags are read only to migrate existing 0.3/0.4 libraries.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Online { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Radio { get; set; }
+    public static bool IsRemotePath(string path)=>Uri.TryCreate(path,UriKind.Absolute,out var uri)&&!uri.IsFile;
     public int PlayCount { get; set; }
     public string LyricsPath { get; set; } = "";
     public DateTime LastPlayed { get; set; }
     [JsonIgnore] public BitmapSource? Artwork { get; set; }
-    [JsonIgnore] public string SourceLabel => Radio ? "Радио · HTTPS" : Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
+    [JsonIgnore] public string SourceLabel => System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
     [JsonIgnore] public string FavoriteMark => Favorite ? "♥" : "";
-    [JsonIgnore] public string ArtistLabel => string.IsNullOrWhiteSpace(Artist) ? (Online ? "Онлайн" : "Неизвестный исполнитель") : Artist;
+    [JsonIgnore] public string ArtistLabel => string.IsNullOrWhiteSpace(Artist) ? "Неизвестный исполнитель" : Artist;
     [JsonIgnore] public string AlbumLabel => string.IsNullOrWhiteSpace(Album) ? "—" : Album;
     [JsonIgnore] public string LengthLabel => Length > 0 ? TimeSpan.FromSeconds(Length).ToString(Length>=3600?@"h\:mm\:ss":@"m\:ss") : "—";
     public static (string Title,string Artist) ParseName(string path)
@@ -57,9 +57,29 @@ public sealed class LibraryState
     public bool Animations { get; set; } = true;
     public bool Visualizer { get; set; } = true;
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
+    public int RemoveStreamingEntries()
+    {
+        var removed=Tracks.Where(t=>t.Online||t.Radio||Track.IsRemotePath(t.Path)).Select(t=>t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Remote(string path)=>removed.Contains(path)||Track.IsRemotePath(path);
+        int count=Tracks.RemoveAll(t=>Remote(t.Path));
+        foreach(var list in Playlists)list.Paths.RemoveAll(Remote);
+        Queue.RemoveAll(Remote);History.RemoveAll(h=>Remote(h.Path));
+        if(CurrentPath!=null&&Remote(CurrentPath)){CurrentPath=null;CurrentPosition=0;}
+        return count;
+    }
     public static LibraryState Load()
     {
-        try { return JsonSerializer.Deserialize<LibraryState>(File.ReadAllText(StatePath)) ?? new(); }
+        try
+        {
+            string original=File.ReadAllText(StatePath);
+            var result=JsonSerializer.Deserialize<LibraryState>(original)??new();
+            if(result.RemoveStreamingEntries()>0)
+            {
+                string backup=StatePath+".before-offline.bak";
+                try{if(!File.Exists(backup))File.WriteAllText(backup,original);}catch{/* Do not block offline playback. */}
+            }
+            return result;
+        }
         catch { return new(); }
     }
     public void Save()

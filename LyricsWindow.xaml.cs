@@ -16,7 +16,7 @@ public partial class LyricsWindow:Window
         if(ReferenceEquals(next,track))return;
         track=next;TitleText.Text=next?.Title??"Текст песни";index=-1;
         string? path=next?.LyricsPath;
-        if(string.IsNullOrEmpty(path)&&next!=null&&!next.Online)
+        if(string.IsNullOrEmpty(path)&&next!=null)
         {
             foreach(var ext in new[]{".lrc",".txt"})
             {
