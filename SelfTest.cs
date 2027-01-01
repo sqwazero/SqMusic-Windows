@@ -1,8 +1,15 @@
 using System.IO;
 using System.Text.Json;
+using NAudio.Wave;
 namespace SqMusic;
 internal static class SelfTest
 {
+    private sealed class TestSamples(float[] data,int rate=44100):ISampleProvider
+    {
+        private int index;
+        public WaveFormat WaveFormat{get;}=WaveFormat.CreateIeeeFloatWaveFormat(rate,1);
+        public int Read(float[] buffer,int offset,int count){int n=Math.Min(count,data.Length-index);Array.Copy(data,index,buffer,offset,n);index+=n;return n;}
+    }
     internal static void Run(string path)
     {
         var passed=new List<string>();
@@ -35,6 +42,26 @@ internal static class SelfTest
         newer.BassBoost=3;newer.Normalize=true;newer.CrossfadeSeconds=2;newer.GlobalKeys=true;
         var release=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(newer))!;
         Check(release.BassBoost==3&&release.Normalize&&release.CrossfadeSeconds==2&&release.GlobalKeys,"1.0 sound and Windows settings roundtrip");
+        Check(!release.AutoScan&&!release.LightTheme&&!release.Gapless&&release.AudioLatency==150,"2.0 defaults preserve earlier behavior");
+        release.MusicFolders.Add(@"C:\Music");release.LightTheme=true;release.TrayOnClose=true;release.SpectrumStyle="Линия";
+        var v2=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(release))!;
+        Check(v2.LightTheme&&v2.TrayOnClose&&v2.MusicFolders.Count==1&&v2.SpectrumStyle=="Линия","2.0 settings roundtrip");
+        var selection=new[]{new Track{Title="A",PlayCount=3},new Track{Title="B",PlayCount=0},new Track{Title="C",PlayCount=7}};
+        Check(LibraryTools.Smart(selection,"popular").Select(t=>t.Title).SequenceEqual(new[]{"C","A"})&&LibraryTools.Smart(selection,"unplayed").Single().Title=="B","Smart playlists");
+        string folder=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
+        try{
+            string a=Path.Combine(folder,"a.mp3"),b=Path.Combine(folder,"b.mp3"),c=Path.Combine(folder,"c.mp3");
+            File.WriteAllBytes(a,[1,2,3]);File.WriteAllBytes(b,[1,2,3]);File.WriteAllBytes(c,[1,2,4]);File.WriteAllText(Path.Combine(folder,"ignore.txt"),"test");
+            Check(LibraryTools.Scan([folder,a,"https://example.org/song.mp3"]).Length==3,"Local folder scan ignores non-audio and remote paths");
+            var dup=LibraryTools.Duplicates(new[]{a,b,c}.Select(p=>new Track{Path=p}));
+            Check(dup.Count==1&&dup[0].Count==2,"Exact duplicate hash detection");
+        }finally{Directory.Delete(folder,true);}
+        var gap=new GaplessProvider(new TestSamples([1,2]));int switches=0;
+        Check(gap.TryQueue(new TestSamples([3,4,5]),()=>switches++),"Gapless accepts compatible format");
+        float[] buffer=new float[5];int n=gap.Read(buffer,0,5);
+        Check(n==5&&switches==1&&buffer.SequenceEqual(new float[]{1,2,3,4,5}),"Gapless fills same buffer across tracks");
+        Check(!gap.TryQueue(new TestSamples([1],48000),()=>{}),"Gapless rejects different rates");
+        Check(gap.TryQueue(new TestSamples([8]),()=>{})&&gap.CancelQueued()&&gap.Read(buffer,0,5)==0,"Gapless cancellation");
         File.WriteAllLines(path,passed);
     }
 }

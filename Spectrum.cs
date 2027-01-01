@@ -83,6 +83,7 @@ public sealed class SpectrumView : FrameworkElement
 {
     private readonly float[] levels=new float[SpectrumMath.BandCount];
     private Brush ink=Brushes.MediumPurple;
+    public string Mode {get;set;}="Полосы";
     public void SetFrame(float[] values,bool smooth,Brush brush)
     {
         ink=brush;
@@ -93,6 +94,15 @@ public sealed class SpectrumView : FrameworkElement
     {
         base.OnRender(dc);
         double width=ActualWidth/levels.Length,gap=Math.Min(4,width*.28);
+        if(Mode=="Линия"&&ActualWidth>0&&ActualHeight>0)
+        {
+            var pen=new Pen(ink,2);Point previous=new(0,ActualHeight*(1-levels[0]));
+            for(int i=1;i<levels.Length;i++){var point=new Point(i*ActualWidth/(levels.Length-1),ActualHeight*(1-levels[i]));dc.DrawLine(pen,previous,point);previous=point;}return;
+        }
+        if(Mode=="Точки")
+        {
+            for(int i=0;i<levels.Length;i++){double r=Math.Min(3.5,width*.25);dc.DrawEllipse(ink,null,new Point(width*(i+.5),Math.Clamp(ActualHeight*(1-levels[i]),r,Math.Max(r,ActualHeight-r))),r,r);}return;
+        }
         for(int i=0;i<levels.Length;i++)
         {
             double h=Math.Max(2,levels[i]*(ActualHeight-2));

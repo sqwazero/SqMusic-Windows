@@ -17,6 +17,10 @@ public sealed class Track
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Radio { get; set; }
     public static bool IsRemotePath(string path)=>Uri.TryCreate(path,UriKind.Absolute,out var uri)&&!uri.IsFile;
     public int PlayCount { get; set; }
+    public long MetadataStamp {get;set;}
+    public bool CustomMetadata {get;set;}
+    public string CustomCover {get;set;}="";
+    [JsonIgnore] public bool ArtworkLoaded {get;set;}
     public string LyricsPath { get; set; } = "";
     public DateTime LastPlayed { get; set; }
     [JsonIgnore] public BitmapSource? Artwork { get; set; }
@@ -60,6 +64,16 @@ public sealed class LibraryState
     public bool AutoAccent { get; set; } = true;
     public bool Animations { get; set; } = true;
     public bool Visualizer { get; set; } = true;
+    public bool LightTheme {get;set;}
+    public string SpectrumStyle {get;set;}="Полосы";
+    public List<string> MusicFolders {get;set;}=[];
+    public bool AutoScan {get;set;}
+    public bool TrayOnClose {get;set;}
+    public bool MediaKeys {get;set;}
+    public string DeviceName {get;set;}="";
+    public int AudioLatency {get;set;}=150;
+    public bool Gapless {get;set;}
+    public bool Economy {get;set;}
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
     public int RemoveStreamingEntries()
     {
