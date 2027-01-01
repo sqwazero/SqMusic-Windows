@@ -6,7 +6,8 @@ namespace SqMusic;
 public sealed class SpectrumTap : ISampleProvider
 {
     private readonly ISampleProvider source;
-    private readonly float[] ring=new float[2048];
+    private readonly float[] ring=new float[2048],samples=new float[2048],bands=new float[SpectrumMath.BandCount];
+    private readonly double[] real=new double[2048],imaginary=new double[2048];
     private readonly object gate=new();
     private int write,filled;
     public volatile bool Enabled=true;
@@ -29,13 +30,13 @@ public sealed class SpectrumTap : ISampleProvider
     }
     public float[] Snapshot()
     {
-        var samples=new float[ring.Length];
+        Array.Clear(samples);
         lock(gate)
         {
             int start=(write-filled+ring.Length)%ring.Length;
             for(int i=0;i<filled;i++)samples[ring.Length-filled+i]=ring[(start+i)%ring.Length];
         }
-        return SpectrumMath.Bands(samples,WaveFormat.SampleRate);
+        SpectrumMath.Calculate(samples,WaveFormat.SampleRate,real,imaginary,bands);return bands;
     }
 }
 public static class SpectrumMath
@@ -44,9 +45,13 @@ public static class SpectrumMath
     internal static double BandEdge(int i,int sampleRate)=>50*Math.Pow(Math.Max(1.1,Math.Min(18000,sampleRate*.48)/50),(double)i/BandCount);
     public static float[] Bands(float[] samples,int sampleRate)
     {
-        int n=samples.Length;
-        if(n<4||(n&(n-1))!=0||sampleRate<=0)return new float[BandCount];
-        var r=new double[n];var im=new double[n];
+        var result=new float[BandCount];Calculate(samples,sampleRate,new double[samples.Length],new double[samples.Length],result);return result;
+    }
+    internal static void Calculate(float[] samples,int sampleRate,double[] r,double[] im,float[] result)
+    {
+        int n=samples.Length;Array.Clear(result);
+        if(n<4||(n&(n-1))!=0||sampleRate<=0)return;
+        Array.Clear(im);
         for(int i=0;i<n;i++)r[i]=samples[i]*(.5-.5*Math.Cos(2*Math.PI*i/(n-1)));
         for(int i=1,j=0;i<n;i++)
         {
@@ -68,7 +73,6 @@ public static class SpectrumMath
                 }
             }
         }
-        var result=new float[BandCount];
         for(int b=0;b<result.Length;b++)
         {
             int lo=Math.Clamp((int)Math.Ceiling(BandEdge(b,sampleRate)*n/sampleRate),1,n/2-1);
@@ -76,7 +80,6 @@ public static class SpectrumMath
             double peak=0;for(int j=lo;j<=hi;j++)peak=Math.Max(peak,Math.Sqrt(r[j]*r[j]+im[j]*im[j])*4/n);
             double db=20*Math.Log10(Math.Max(peak,1e-8));result[b]=(float)Math.Clamp((db+65)/65,0,1);
         }
-        return result;
     }
 }
 public sealed class SpectrumView : FrameworkElement
@@ -94,6 +97,24 @@ public sealed class SpectrumView : FrameworkElement
     {
         base.OnRender(dc);
         double width=ActualWidth/levels.Length,gap=Math.Min(4,width*.28);
+        if(Mode=="Кольцо"&&ActualWidth>0&&ActualHeight>0)
+        {
+            double size=Math.Min(ActualWidth,ActualHeight),inner=size*.23,reach=size*.23;
+            Point center=new(ActualWidth/2,ActualHeight/2);
+            var pen=new Pen(ink,Math.Max(2,Math.Min(8,size/105)));pen.StartLineCap=pen.EndLineCap=PenLineCap.Round;
+            dc.PushOpacity(.20);dc.DrawEllipse(null,new Pen(ink,1),center,inner,inner);dc.Pop();
+            for(int i=0;i<levels.Length*2;i++)
+            {
+                double angle=2*Math.PI*i/(levels.Length*2)-Math.PI/2;double v=levels[i<levels.Length?i:levels.Length*2-1-i],r=inner+4+reach*v;
+                double x=Math.Cos(angle),y=Math.Sin(angle);dc.PushOpacity(.3+.7*v);
+                dc.DrawLine(pen,new Point(center.X+inner*x,center.Y+inner*y),new Point(center.X+r*x,center.Y+r*y));dc.Pop();
+            }
+            return;
+        }
+        if(Mode=="Зеркало"&&ActualWidth>0&&ActualHeight>0)
+        {
+            for(int i=0;i<levels.Length;i++){double h=Math.Max(2,levels[i]*(ActualHeight-4));if(width<=gap)continue;dc.PushOpacity(.3+.7*levels[i]);dc.DrawRoundedRectangle(ink,null,new Rect(i*width+gap/2,(ActualHeight-h)/2,width-gap,h),Math.Min(5,width/4),Math.Min(5,width/4));dc.Pop();}return;
+        }
         if(Mode=="Линия"&&ActualWidth>0&&ActualHeight>0)
         {
             var pen=new Pen(ink,2);Point previous=new(0,ActualHeight*(1-levels[0]));

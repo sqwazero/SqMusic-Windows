@@ -28,7 +28,7 @@ internal static class LibraryBackup
                 present.Favorite|=t.Favorite;present.PlayCount=Math.Max(present.PlayCount,t.PlayCount);present.LastPlayed=present.LastPlayed>t.LastPlayed?present.LastPlayed:t.LastPlayed;
                 continue;
             }
-            t.Title??="";t.Artist??="";t.Album??="";t.CustomCover=LibraryTools.IsLocal(t.CustomCover)?t.CustomCover:"";t.LyricsPath=LibraryTools.IsLocal(t.LyricsPath)?t.LyricsPath:"";t.Length=double.IsFinite(t.Length)?Math.Clamp(t.Length,0,86400):0;t.PlayCount=Math.Max(0,t.PlayCount);t.MetadataStamp=0;
+            t.Title??="";t.Artist??="";t.Album??="";t.Genre??="";t.CustomCover=LibraryTools.IsLocal(t.CustomCover)?t.CustomCover:"";t.LyricsPath=LibraryTools.IsLocal(t.LyricsPath)?t.LyricsPath:"";t.Length=double.IsFinite(t.Length)?Math.Clamp(t.Length,0,86400):0;t.PlayCount=Math.Max(0,t.PlayCount);t.MetadataStamp=0;
             target.Tracks.Add(t);index[t.Path]=t;added++;
         }
         foreach(var p in incoming.Playlists)

@@ -15,7 +15,7 @@ internal static class LibraryTools
                 if(File.Exists(root)&&Extensions.Contains(Path.GetExtension(root)))found.Add(Path.GetFullPath(root));
                 else if(Directory.Exists(root))
                     foreach(var path in Directory.EnumerateFiles(root,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}))
-                        if(Extensions.Contains(Path.GetExtension(path)))found.Add(Path.GetFullPath(path));
+                        if(Extensions.Contains(Path.GetExtension(path))&&!Path.GetFileName(path).StartsWith(".sqmusic-",StringComparison.OrdinalIgnoreCase))found.Add(Path.GetFullPath(path));
             }
             catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
         }

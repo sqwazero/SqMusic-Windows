@@ -129,6 +129,25 @@ internal static class SelfTest
             var dupTrack=new Track{Path=oldPath};repair.Tracks.Add(dupTrack);
             Check(!LibraryRepair.Relink(repair,dupTrack,newPath)&&!LibraryRepair.Relink(repair,dupTrack,"https://example.org/song.mp3"),"Relink rejects duplicate and remote files");
         }finally{Directory.Delete(folder4,true);}
+        var tap=new SpectrumTap(new TestSamples(signal));
+        var testAudio=new float[signal.Length];tap.Read(testAudio,0,testAudio.Length);var frame1=tap.Snapshot();float[] frameCopy=frame1.ToArray();var frame2=tap.Snapshot();
+        Check(ReferenceEquals(frame1,frame2)&&frameCopy.SequenceEqual(frame2)&&frame2.Max()>.8,"Reusable FFT buffers preserve signal");
+        var tagged=new Track{Genre="Инди",Year=2026,TrackNumber=7};var taggedCopy=JsonSerializer.Deserialize<Track>(JsonSerializer.Serialize(tagged))!;
+        Check(taggedCopy.Genre=="Инди"&&taggedCopy.Year==2026&&taggedCopy.TrackNumber==7&&LibrarySearch.Filter([taggedCopy],"инди 2026").Single()==taggedCopy,"Extended tags persist and are searchable");
+        string folder5=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder5);
+        try{
+            string wav=Path.Combine(folder5,"test.wav");
+            using(var writer=new WaveFileWriter(wav,new WaveFormat(44100,16,1))){var bytes=new byte[88200];writer.Write(bytes,0,bytes.Length);}
+            var original=File.ReadAllBytes(wav);
+            var backup=TagWriter.Write(wav,new("Demo","Artist","Album","Genre",2026,3));
+            var info=Metadata.Read(wav,false);Check(File.ReadAllBytes(backup).SequenceEqual(original)&&info.Title=="Demo"&&info.Artist=="Artist"&&info.Album=="Album"&&info.Year==2026&&info.TrackNumber==3,"WAV tag edit keeps exact backup and reads tags");
+            using(var audio=new WaveFileReader(wav))Check(audio.Length==88200,"Tag edit preserves audio sample data length");
+            Check(!TagWriter.Supported("https://example.org/song.mp3")&&!TagWriter.Supported("test.aac"),"Tag writer rejects remote and unsupported format");
+            string picture=Path.Combine(folder5,"cover.png");
+            var bitmap=System.Windows.Media.Imaging.BitmapSource.Create(2,2,96,96,System.Windows.Media.PixelFormats.Bgra32,null,new byte[16],8);
+            var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var fs=File.Create(picture))encoder.Save(fs);
+            Check(Metadata.Read(wav).Artwork!=null,"Local folder cover fallback");
+        }finally{Directory.Delete(folder5,true);}
         File.WriteAllLines(path,passed);
     }
 }

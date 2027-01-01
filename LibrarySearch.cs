@@ -19,7 +19,7 @@ internal static class LibrarySearch
         var tokens=Normalize(query).Split(' ',StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
         if(tokens.Length==0)return source;
         return source.Where(t=>{
-            string value=Normalize(t.Title+" "+t.Artist+" "+t.Album+" "+Path.GetFileNameWithoutExtension(t.Path));
+            string value=Normalize(t.Title+" "+t.Artist+" "+t.Album+" "+t.Genre+" "+(t.Year>0?t.Year.ToString():"")+" "+Path.GetFileNameWithoutExtension(t.Path));
             return tokens.All(token=>value.Contains(token,StringComparison.Ordinal));
         });
     }

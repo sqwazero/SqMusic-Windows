@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>SqMusic</AssemblyName>
     <RootNamespace>SqMusic</RootNamespace>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
   </PropertyGroup>
   <ItemGroup><Using Remove="System.Windows.Forms"/><Using Remove="System.Drawing"/></ItemGroup>
   <ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /><PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.12" /><PackageReference Include="TagLibSharp" Version="2.3.0" /></ItemGroup>

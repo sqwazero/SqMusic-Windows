@@ -10,6 +10,9 @@ public sealed class Track
     public string Title { get; set; } = "";
     public string Artist { get; set; } = "";
     public string Album { get; set; } = "";
+    public string Genre {get;set;}="";
+    public uint Year {get;set;}
+    public uint TrackNumber {get;set;}
     public double Length { get; set; }
     public bool Favorite { get; set; }
     // These legacy flags are read only to migrate existing 0.3/0.4 libraries.
@@ -21,6 +24,7 @@ public sealed class Track
     public long BpmStamp {get;set;}
     public DateTime AddedAt {get;set;}
     public long MetadataStamp {get;set;}
+    public int MetadataSchema {get;set;}
     public bool CustomMetadata {get;set;}
     public string CustomCover {get;set;}="";
     [JsonIgnore] public bool ArtworkLoaded {get;set;}
