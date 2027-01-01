@@ -4,8 +4,11 @@ using System.Text.Json.Serialization;
 using System.Windows.Media.Imaging;
 using System.Text.RegularExpressions;
 namespace SqMusic;
-public sealed class Track
+public sealed class Track : System.ComponentModel.INotifyPropertyChanged
 {
+    private bool isCurrent;
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    [JsonIgnore] public bool IsCurrent {get=>isCurrent;set{if(isCurrent==value)return;isCurrent=value;PropertyChanged?.Invoke(this,new(nameof(IsCurrent)));}}
     public string Path { get; set; } = "";
     public string Title { get; set; } = "";
     public string Artist { get; set; } = "";

@@ -69,6 +69,10 @@ internal static class SelfTest
         Check(n==5&&switches==1&&buffer.SequenceEqual(new float[]{1,2,3,4,5}),"Gapless fills same buffer across tracks");
         Check(!gap.TryQueue(new TestSamples([1],48000),()=>{}),"Gapless rejects different rates");
         Check(gap.TryQueue(new TestSamples([8]),()=>{})&&gap.CancelQueued()&&gap.Read(buffer,0,5)==0,"Gapless cancellation");
+        var mark=new Track{Title="Demo"};int markEvents=0;mark.PropertyChanged+=(_,e)=>{if(e.PropertyName==nameof(Track.IsCurrent))markEvents++;};
+        mark.IsCurrent=true;mark.IsCurrent=true;mark.IsCurrent=false;
+        Check(markEvents==2&&!mark.IsCurrent,"Current track indicator notifies only on change");
+        mark.IsCurrent=true;Check(!JsonSerializer.Deserialize<Track>(JsonSerializer.Serialize(mark))!.IsCurrent,"Current track indicator is not persisted");
         var qa=new Track{Title="A",Path="a.mp3"};var qb=new Track{Title="B",Path="b.mp3"};var qc=new Track{Title="C",Path="c.mp3"};var qd=new Track{Title="D",Path="d.mp3"};
         var ordered=new List<Track>{qa,qb,qc};
         PlaybackTools.InsertNext(ordered,qa,new[]{qc,qd});Check(ordered.SequenceEqual(new[]{qa,qc,qd,qb}),"Play next preserves current and avoids duplicates");
