@@ -17,6 +17,7 @@ public sealed class Track
     public string SourcePage { get; set; } = "";
     public string SourceDetail { get; set; } = "";
     public int PlayCount { get; set; }
+    public string LyricsPath { get; set; } = "";
     public DateTime LastPlayed { get; set; }
     [JsonIgnore] public BitmapSource? Artwork { get; set; }
     [JsonIgnore] public string SourceLabel => Radio ? "Радио · HTTPS" : Online ? "Онлайн • HTTPS" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
@@ -51,6 +52,10 @@ public sealed class LibraryState
     public bool Repeat { get; set; }
     public float[] Gains { get; set; } = new float[5];
     public double Volume { get; set; } = .65;
+    public string Theme { get; set; } = "Аметист";
+    public bool AutoAccent { get; set; } = true;
+    public bool Animations { get; set; } = true;
+    public bool Visualizer { get; set; } = true;
     public static readonly string StatePath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SqMusic","library.json");
     public static LibraryState Load()
     {

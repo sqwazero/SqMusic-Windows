@@ -46,9 +46,9 @@ jobs:
           $preview = (Resolve-Path previews).Path
           $process = Start-Process -FilePath (Resolve-Path publish/SqMusic.exe).Path -ArgumentList @('--preview', ('"' + $preview + '"')) -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw "Preview timed out" }
-          if (!(Test-Path previews/SqMusic-0.3-main.png)) { if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt }; throw "Preview not rendered" }
+          if (!(Test-Path previews/SqMusic-0.4-main.png)) { if (Test-Path previews/preview-error.txt) { Get-Content previews/preview-error.txt }; throw "Preview not rendered" }
       - uses: actions/upload-artifact@v4
         with:
-          name: SqMusic-0.3-screenshots
+          name: SqMusic-0.4-screenshots
           path: previews/*.png
           if-no-files-found: warn

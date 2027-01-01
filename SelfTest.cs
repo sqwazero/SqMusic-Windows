@@ -29,6 +29,19 @@ internal static class SelfTest
         old.History.Add(new("test.mp3",DateTime.UtcNow));old.Tracks[0].PlayCount=1;
         var copy=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(old))!;
         Check(copy.History.Count==1&&copy.Tracks[0].PlayCount==1,"History JSON roundtrip");
+        var silence=SpectrumMath.Bands(new float[2048],44100);
+        Check(silence.All(v=>v==0),"Spectrum silence");
+        var signal=Enumerable.Range(0,2048).Select(i=>(float)(.6*Math.Sin(2*Math.PI*1000*i/44100))).ToArray();
+        var bins=SpectrumMath.Bands(signal,44100);
+        int strongest=Array.IndexOf(bins,bins.Max());
+        Check(bins.Max()>.8&&SpectrumMath.BandEdge(strongest,44100)<1200&&SpectrumMath.BandEdge(strongest+1,44100)>800,"Spectrum detects 1 kHz test tone");
+        var lyrics=Lyrics.Parse("[offset:100]\n[00:02.00][00:05.50]Demo\n[00:03.00]Second");
+        Check(lyrics.Timed&&lyrics.Lines.Count==3&&Math.Abs(lyrics.Lines[0].Seconds-2.1)<.01&&Lyrics.ActiveIndex(lyrics.Lines,3.2)==1&&Lyrics.ActiveIndex(lyrics.Lines,0)==-1,"LRC timestamps, offsets, active line");
+        Check(!Lyrics.Parse("First line\nSecond line").Timed,"Plain text lyrics");
+        Check(old.Theme=="Аметист"&&old.Visualizer&&old.Animations,"0.3 appearance default compatibility");
+        old.Theme="Океан";old.Visualizer=false;old.Tracks[0].LyricsPath="demo.lrc";
+        var newer=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(old))!;
+        Check(newer.Theme=="Океан"&&!newer.Visualizer&&newer.Tracks[0].LyricsPath=="demo.lrc","Appearance and lyric path roundtrip");
         File.WriteAllLines(path,passed);
     }
 }
