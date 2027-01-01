@@ -148,6 +148,15 @@ internal static class SelfTest
             var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using(var fs=File.Create(picture))encoder.Save(fs);
             Check(Metadata.Read(wav).Artwork!=null,"Local folder cover fallback");
         }finally{Directory.Delete(folder5,true);}
+        var settings=JsonSerializer.Deserialize<LibraryState>("{}")!;
+        Check(settings.IncludeSubfolders&&settings.ScanMinutes==5&&settings.MiniTopmost&&settings.SystemControls,"3.3 defaults preserve old scanning and mini behavior");
+        settings.IncludeSubfolders=false;settings.ScanMinutes=15;settings.MiniTopmost=false;settings.SystemControls=false;var settingsCopy=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(settings))!;
+        Check(!settingsCopy.IncludeSubfolders&&settingsCopy.ScanMinutes==15&&!settingsCopy.MiniTopmost&&!settingsCopy.SystemControls,"3.3 settings roundtrip");
+        string folder6=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder6);
+        try{
+            string sub=Path.Combine(folder6,"sub");Directory.CreateDirectory(sub);File.WriteAllBytes(Path.Combine(folder6,"one.mp3"),[1]);File.WriteAllBytes(Path.Combine(sub,"two.mp3"),[1]);File.WriteAllBytes(Path.Combine(sub,".sqmusic-temp.mp3"),[1]);
+            Check(LibraryTools.Scan([folder6],false).Length==1&&LibraryTools.Scan([folder6],true).Length==2,"Recursive and top-level scans skip editor temporary files");
+        }finally{Directory.Delete(folder6,true);}
         File.WriteAllLines(path,passed);
     }
 }

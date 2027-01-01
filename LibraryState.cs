@@ -76,6 +76,10 @@ public sealed class LibraryState
     public string SpectrumStyle {get;set;}="Полосы";
     public List<string> MusicFolders {get;set;}=[];
     public bool AutoScan {get;set;}
+    public bool IncludeSubfolders {get;set;}=true;
+    public int ScanMinutes {get;set;}=5;
+    public bool SystemControls {get;set;}=true;
+    public bool MiniTopmost {get;set;}=true;
     public bool TrayOnClose {get;set;}
     public bool MediaKeys {get;set;}
     public string DeviceName {get;set;}="";

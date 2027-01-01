@@ -5,7 +5,7 @@ internal static class LibraryTools
 {
     internal static readonly HashSet<string> Extensions=new(StringComparer.OrdinalIgnoreCase){".mp3",".wav",".aiff",".aif",".wma",".m4a",".aac",".flac"};
     internal static bool IsLocal(string p)=>!string.IsNullOrWhiteSpace(p)&&!Track.IsRemotePath(p)&&!p.StartsWith(@"\\",StringComparison.Ordinal);
-    internal static string[] Scan(IEnumerable<string> roots)
+    internal static string[] Scan(IEnumerable<string> roots,bool subfolders=true)
     {
         var found=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var root in roots.Where(IsLocal))
@@ -14,7 +14,7 @@ internal static class LibraryTools
             {
                 if(File.Exists(root)&&Extensions.Contains(Path.GetExtension(root)))found.Add(Path.GetFullPath(root));
                 else if(Directory.Exists(root))
-                    foreach(var path in Directory.EnumerateFiles(root,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}))
+                    foreach(var path in Directory.EnumerateFiles(root,"*",new EnumerationOptions{RecurseSubdirectories=subfolders,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}))
                         if(Extensions.Contains(Path.GetExtension(path))&&!Path.GetFileName(path).StartsWith(".sqmusic-",StringComparison.OrdinalIgnoreCase))found.Add(Path.GetFullPath(path));
             }
             catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
