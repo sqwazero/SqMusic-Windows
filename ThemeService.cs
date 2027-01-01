@@ -42,13 +42,15 @@ public static class ThemeService
     public static void Apply(string? theme,BitmapSource? artwork,bool auto)
     {
         var seed=Preset(theme);if(auto)seed=ArtworkColor(artwork,seed);
-        var accent=Accent(seed);var baseColor=Color.FromRgb(16,16,23);
-        var surface=Blend(baseColor,seed,.09);
+        var accent=Accent(seed);var baseColor=Color.FromRgb(14,15,19);
+        var surface=Blend(baseColor,seed,.045);
         var resources=Application.Current.Resources;
         void Brush(string key,Color c)=>resources[key]=new SolidColorBrush(c);
         Brush("Accent",accent);Brush("AccentText",Color.FromRgb(18,16,24));Brush("Base",baseColor);Brush("Panel",surface);
-        Brush("Raised",Blend(baseColor,seed,.17));Brush("Input",Blend(baseColor,seed,.12));Brush("Edge",Blend(baseColor,seed,.23));Brush("Selection",Blend(baseColor,seed,.25));Brush("Hover",Blend(baseColor,seed,.17));Brush("Cover",Blend(baseColor,seed,.39));
-        resources["PanelGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.20),surface,105);
+        Brush("Raised",Blend(baseColor,seed,.13));Brush("Input",Blend(baseColor,seed,.09));Brush("Edge",Blend(baseColor,Colors.White,.15));Brush("Selection",Blend(baseColor,seed,.24));Brush("Hover",Blend(baseColor,seed,.13));Brush("Cover",Blend(baseColor,seed,.39));
+        resources["Ambient"]=new LinearGradientBrush(Blend(baseColor,seed,.19),baseColor,115);
+        resources["FeatureGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.39),Blend(baseColor,seed,.14),10);
+        resources["PanelGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.085),surface,105);
         resources["FocusGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.29),baseColor,112);
         resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,seed,.65),Blend(baseColor,seed,.19),45);
     }
