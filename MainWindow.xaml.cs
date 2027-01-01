@@ -58,6 +58,7 @@ public partial class MainWindow : Window
     private GaplessProvider? gaplessProvider;
     private sealed record PendingAudio(Track Track,AudioFileReader Reader,Equalizer Eq,GainProvider Gain,SpectrumTap Tap);
     private PendingAudio? pendingAudio;
+    private int gaplessAttempt=-1;
     private LyricsWindow? lyricsWindow;
     private readonly DispatcherTimer spectrumTimer = new(){Interval=TimeSpan.FromMilliseconds(50)};
     private SpectrumTap? spectrumTap;
@@ -513,7 +514,7 @@ public partial class MainWindow : Window
             var tracks=state.Tracks.ToList();var groups=await Task.Run(()=>LibraryTools.Duplicates(tracks));if(closing)return;
             var items=groups.SelectMany((g,i)=>g.Select(t=>new CollectionItem(t.Path,$"Группа {i+1} · {t.Title}",t.Path,t.Artwork))).ToList();
             var dialog=new LibraryWindow("Точные дубликаты",$"Групп: {groups.Count}. Сравнение SHA-256; файлы не удаляются. Выберите запись, чтобы найти её в медиатеке.",items){Owner=this};
-            if(dialog.ShowDialog()==true&&dialog.Selected is { } item){All_Click(s,e);SearchBox.Clear();Refresh();TrackList.SelectedItem=state.Tracks.FirstOrDefault(t=>Same(t.Path,item.Key));TrackList.ScrollIntoView(TrackList.SelectedItem);}
+            if(dialog.ShowDialog()==true&&dialog.Selected is { } item){All_Click(s,e);SearchBox.Clear();Refresh();TrackList.SelectedItem=state.Tracks.FirstOrDefault(t=>Same(t.Path,item.Key));if(TrackList.SelectedItem!=null)TrackList.ScrollIntoView(TrackList.SelectedItem);}
         }
         finally{duplicateScan=false;StatusText.Text="Готово";}
     }
@@ -619,15 +620,15 @@ public partial class MainWindow : Window
     }
     private void CancelPending()
     {
-        if(pendingAudio!=null&&gaplessProvider?.CancelQueued()==true){pendingAudio.Reader.Dispose();pendingAudio=null;}
+        if(pendingAudio!=null&&gaplessProvider?.CancelQueued()==true){pendingAudio.Reader.Dispose();pendingAudio=null;gaplessAttempt=-1;}
     }
     private void MaybeGapless()
     {
-        if(!state.Gapless||state.CrossfadeSeconds>0||shuffle||repeat||!playing||reader==null||gaplessProvider==null||pendingAudio!=null||seeking||fadingOutput!=null)return;
+        if(gaplessAttempt==generation||!state.Gapless||state.CrossfadeSeconds>0||shuffle||repeat||!playing||reader==null||gaplessProvider==null||pendingAudio!=null||seeking||fadingOutput!=null)return;
         double remaining=TotalSeconds()-PositionSeconds();if(remaining>3||remaining<.15)return;
         int idx=queue.IndexOf(current!);if(idx<0||idx+1>=queue.Count)return;
         var t=queue[idx+1];if(!LibraryTools.IsLocal(t.Path)||!File.Exists(t.Path))return;
-        AudioFileReader? next=null;
+        gaplessAttempt=generation;AudioFileReader? next=null;
         try
         {
             next=new AudioFileReader(t.Path);
@@ -751,14 +752,14 @@ public partial class MainWindow : Window
     private void ApplySeek(double seconds)
     {
         if(TotalSeconds()<=0)return;
-        CancelPending();FinishFade();var time=TimeSpan.FromSeconds(Math.Clamp(seconds,0,TotalSeconds()));
+        CancelPending();gaplessAttempt=-1;FinishFade();var time=TimeSpan.FromSeconds(Math.Clamp(seconds,0,TotalSeconds()));
         if(reader!=null)reader.CurrentTime=time;
     }
     
     private void Mini_Click(object s,RoutedEventArgs e)
     {
-        if(!mini){oldWidth=ActualWidth;oldHeight=ActualHeight;WindowState=WindowState.Normal;Workspace.Visibility=Visibility.Collapsed;MinWidth=660;MinHeight=150;Width=740;Height=156;Topmost=true;MiniButton.Content="\uE73B";MiniButton.ToolTip="Развернуть";}
-        else{Topmost=false;MinWidth=880;MinHeight=540;Width=Math.Max(880,oldWidth);Height=Math.Max(540,oldHeight);Workspace.Visibility=Visibility.Visible;MiniButton.Content="\uE73F";MiniButton.ToolTip="Мини-плеер";}
+        if(!mini){oldWidth=ActualWidth;oldHeight=ActualHeight;WindowState=WindowState.Normal;Workspace.Visibility=Visibility.Collapsed;MinWidth=660;MinHeight=150;Width=740;Height=156;PlayerInfoColumn.Width=new GridLength(200);PlayerToolsColumn.Width=new GridLength(120);Topmost=true;MiniButton.Content="\uE740";MiniButton.ToolTip="Развернуть";}
+        else{PlayerInfoColumn.Width=new GridLength(1,GridUnitType.Star);PlayerToolsColumn.Width=new GridLength(178);Topmost=false;MinWidth=880;MinHeight=540;Width=Math.Max(880,oldWidth);Height=Math.Max(540,oldHeight);Workspace.Visibility=Visibility.Visible;MiniButton.Content="\uE73F";MiniButton.ToolTip="Мини-плеер";}
         mini=!mini;UpdateSpectrumActivity();
     }
     private void Hotkeys_Click(object s,RoutedEventArgs e)
