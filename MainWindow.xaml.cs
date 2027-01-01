@@ -68,7 +68,7 @@ public partial class MainWindow : Window
                     dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(110,240,218,255)),null,new Point(172-i*8,65+i*10),52,52);
                     for(int j=0;j<4;j++)dc.DrawEllipse(null,new Pen(new SolidColorBrush(Color.FromArgb(80,240,230,255)),2),new Point(108,150),35+j*18,29+j*18);
                 }
-                var bitmap=new System.Windows.Media.Imaging.DrawingImage(art);bitmap.Freeze();
+                var bitmap=new System.Windows.Media.DrawingImage(art);bitmap.Freeze();
                 var visual=new DrawingVisual();using(var dc=visual.RenderOpen())dc.DrawImage(bitmap,new Rect(0,0,240,240));
                 var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(240,240,96,96,PixelFormats.Pbgra32);bmp.Render(visual);bmp.Freeze();
                 state.Tracks.Add(new Track{Path="preview:"+i,Title=titles[i],Artist="Sq Music · демо",Album=i%2==0?"Свет и тень":"Моменты",Length=180+i*17,Artwork=bmp,LastPlayed=DateTime.UtcNow.AddMinutes(-i)});
