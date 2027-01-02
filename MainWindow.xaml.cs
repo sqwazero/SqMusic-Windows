@@ -152,7 +152,7 @@ public partial class MainWindow : Window
         SourceInitialized+=(_,_)=>{hotkeySource=(HwndSource?)PresentationSource.FromVisual(this);hotkeySource?.AddHook(HotkeyMessage);hotkeySource?.AddHook(WindowBounds.Handle);ApplyHotkeys();};
         AddHandler(Mouse.MouseMoveEvent,new MouseEventHandler(HoverButton),true);
         IsVisibleChanged+=(_,_)=>{if(ready)UpdateSpectrumActivity();};
-        StateChanged+=(_,_)=>{UpdateSpectrumActivity();if(previewDir==null&&WindowState==WindowState.Normal&&!mini)Dispatcher.BeginInvoke(new Action(()=>WindowBounds.FitNormal(this)),DispatcherPriority.Loaded);};IsVisibleChanged+=(_,_)=>UpdateSpectrumActivity();
+        StateChanged+=(_,_)=>{UpdateSpectrumActivity();if(previewDir==null&&WindowState==WindowState.Normal&&!mini)Dispatcher.BeginInvoke(new Action(()=>WindowBounds.FitNormal(this)),DispatcherPriority.Loaded);};
         SizeChanged+=(_,_)=>{UpdateResponsiveLayout();if(ready)ScheduleArtwork();};
         Loaded+=(_,_)=>{if(previewDir==null)WindowBounds.FitNormal(this);UpdateResponsiveLayout();};
         Closing += (_,e)=> { if(previewDir==null&&state.TrayOnClose&&!exitRequested&&tray!=null){e.Cancel=true;Hide();UpdateSpectrumActivity();return;}closing=true;timer.Stop();scanTimer.Stop();searchTimer.Stop();saveTimer.Stop();artTimer.Stop();persistenceTimer.Stop();spectrumTimer.Stop();RemoveHotkeys();SavePlayback();StopPlayback();tempoCancel?.Cancel();FlushListening();if(stateWriter?.Flush() is Exception writeError)MessageBox.Show("Не удалось сохранить медиатеку: "+writeError.Message,"Sq Music");systemMedia?.Dispose();systemMedia=null;tray?.Dispose(); };
@@ -185,6 +185,14 @@ public partial class MainWindow : Window
             MiniSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));FocusSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));SpectrumLabel.Text="Спектр · демонстрация";
             Seek.Maximum=240;Seek.Value=84;Elapsed.Text="1:24";Duration.Text="4:00";timer.Stop();
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            var originalWave=Banner.Background;
+            SetWaveMotion(true);
+            if(Banner.Background is not ImageBrush {RelativeTransform: ScaleTransform animatedScale}||!animatedScale.HasAnimatedProperties)
+                throw new InvalidOperationException("Wave did not start");
+            SetWaveMotion(false);
+            if(animatedScale.HasAnimatedProperties||Banner.Background!=originalWave)
+                throw new InvalidOperationException("Wave did not reset");
+            File.WriteAllText(Path.Combine(dir,"motion.txt"),"Wave started and stopped");
             Capture(Path.Combine(dir,"SqMusic-5.1-main.png"));
             await CaptureLayout(Path.Combine(dir,"SqMusic-5.1-wide.png"),1672,941);
             Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
@@ -402,6 +410,7 @@ public partial class MainWindow : Window
                 return (entry.Track,entry.Path,entry.Cover,entry.Stamp,Art:art);
             }).ToArray());
             if(closing)return;
+            if(!MainVisualVisible)return;
             if(epoch!=artEpoch||pixels!=ArtworkPixels){artPending=true;return;}
             bool nowChanged=false;
             foreach(var r in results)
@@ -543,10 +552,21 @@ public partial class MainWindow : Window
     private void UpdateBannerMotion()
     {
         CoverHalo.Visibility=state.Economy||current==null?Visibility.Hidden:Visibility.Visible;
-        bool run=MotionAllowed&&playing&&!mini&&!focusMode&&Banner.IsVisible;
+        SetWaveMotion(MotionAllowed&&playing&&!mini&&!focusMode&&Banner.IsVisible);
+    }
+    private void SetWaveMotion(bool run)
+    {
         if(!run)
         {
-            if(stillWave!=null){Banner.Background=stillWave;stillWave=null;}
+            if(stillWave!=null)
+            {
+                if(Banner.Background is ImageBrush {RelativeTransform: ScaleTransform scale})
+                {
+                    scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
+                    scale.BeginAnimation(ScaleTransform.ScaleYProperty,null);
+                }
+                Banner.Background=stillWave;stillWave=null;
+            }
             return;
         }
         if(stillWave!=null||Banner.Background is not ImageBrush image)return;
