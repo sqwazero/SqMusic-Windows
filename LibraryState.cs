@@ -61,6 +61,7 @@ public sealed class LibraryState
 {
     public List<Track> Tracks { get; set; } = [];
     public List<Playlist> Playlists { get; set; } = [];
+    public List<SmartRule> SmartRules {get;set;}=[];
     public List<string> Queue { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
     public string? CurrentPath { get; set; }
@@ -128,6 +129,7 @@ public sealed class LibraryState
                 string original=File.ReadAllText(candidate);
                 var result=JsonSerializer.Deserialize<LibraryState>(original);
                 if(result==null||result.Tracks==null||result.Playlists==null||result.Queue==null||result.History==null)continue;
+                result.SmartRules=(result.SmartRules??[]).Where(r=>r!=null&&Guid.TryParse(r.Id,out _)&&!string.IsNullOrWhiteSpace(r.Name)&&r.Query!=null&&r.Filter!=null).DistinctBy(r=>r.Id).ToList();
                 if(result.RemoveStreamingEntries()>0)
                 {
                     string backup=path+".before-offline.bak";

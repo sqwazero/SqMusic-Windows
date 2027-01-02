@@ -9,7 +9,7 @@
     <TextBlock Text="Sq Music" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
    </StackPanel>
    <Grid Grid.Column="1" x:Name="SearchHost" Margin="10,0,18,0" Height="40" MaxWidth="440" HorizontalAlignment="Stretch" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-    <TextBox x:Name="SearchBox" Padding="38,10,36,8" TextChanged="Search_Changed" ToolTip="Поиск по медиатеке (Ctrl+F)"/>
+    <TextBox x:Name="SearchBox" Padding="38,10,36,8" TextChanged="Search_Changed" ToolTip="Ctrl+F · исполнитель:имя · жанр:рок · год:2024 · формат:flac · фразы в кавычках"/>
     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="13,0" IsHitTestVisible="False"/>
     <TextBlock x:Name="SearchHint" Text="Найти трек, исполнителя…" Foreground="{DynamicResource Muted}" Margin="38,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
     <Button x:Name="ClearSearchButton" Style="{StaticResource GlyphButton}" Content="&#xE711;" ToolTip="Очистить поиск" Click="ClearSearch_Click" HorizontalAlignment="Right" Padding="5" Margin="3,0,6,0"/>
@@ -58,7 +58,7 @@
 
      <Grid Grid.Row="1" Margin="0,0,0,15"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel><TextBlock x:Name="SectionTitle" Text="Главная" FontSize="31" FontWeight="Bold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="CountText" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" FontSize="12"/></StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="＋" ToolTip="Добавить файлы" Click="Add_Click" Padding="12,8" FontSize="18"/><Button Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentText}" Content="▶  Слушать" Click="PlaySelected_Click" Padding="16,10"/></StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="RefreshWaveButton" Content="↻" ToolTip="Обновить мою волну без смены текущего трека" Click="RefreshWave_Click" Padding="10,8" FontSize="18" Visibility="Collapsed"/><Button x:Name="SaveViewButton" Content="&#xE74E;" FontFamily="Segoe MDL2 Assets" ToolTip="Сохранить показанные треки в обычный плейлист" Click="SaveView_Click" Padding="10,8" Visibility="Collapsed"/><Button Content="＋" ToolTip="Добавить файлы" Click="Add_Click" Padding="12,8" FontSize="18"/><Button Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentText}" Content="▶  Слушать" Click="PlaySelected_Click" Padding="16,10"/></StackPanel>
      </Grid>
      <Border x:Name="Spotlight" Grid.Row="2" CornerRadius="18" Background="{DynamicResource FeatureGradient}" Margin="0,0,0,12" Padding="{DynamicResource SpotlightPadding}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" ClipToBounds="True">
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>

@@ -3,8 +3,9 @@ using System.Text;
 namespace SqMusic;
 internal static class LibrarySearch
 {
-    internal static string Normalize(string text)
+    internal static string Normalize(string? text)
     {
+        if(string.IsNullOrEmpty(text))return "";
         var sb=new StringBuilder(text.Length);
         bool space=false;
         foreach(char c in text.ToLowerInvariant())
@@ -14,14 +15,65 @@ internal static class LibrarySearch
         }
         return sb.ToString();
     }
+    private static readonly System.Text.RegularExpressions.Regex Terms=new(
+        "(?:(?<field>[\\p{L}]+):)?(?:\"(?<quoted>[^\"]*)\"|(?<word>[^\\s]+))",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+    private sealed record Term(string Field,string Value,bool Phrase);
+    private static string Field(string value)=>value.ToLowerInvariant() switch
+    {
+        "artist" or "исполнитель"=>"artist","title" or "название"=>"title",
+        "album" or "альбом"=>"album","genre" or "жанр"=>"genre",
+        "year" or "год"=>"year","format" or "формат"=>"format","file" or "файл"=>"file",_=>""
+    };
+    private static Term[] Parse(string query)=>Terms.Matches(query).SelectMany(m=>
+    {
+        string field=Field(m.Groups["field"].Value);
+        bool phrase=m.Groups["quoted"].Success;
+        string raw=phrase?m.Groups["quoted"].Value:m.Groups["word"].Value;
+        if(field.Length==0&&m.Groups["field"].Success)raw=m.Groups["field"].Value+" "+raw;
+        string value=Normalize(raw);
+        return (phrase?new[]{value}:value.Split(' ',StringSplitOptions.RemoveEmptyEntries))
+            .Where(x=>x.Length>0).Select(x=>new Term(field,x,phrase));
+    }).Distinct().ToArray();
+    private static bool Matches(Track t,Term[] terms)
+    {
+        string? all=null;
+        foreach(var term in terms)
+        {
+            string value=term.Field switch
+            {
+                "artist"=>Normalize(t.Artist),"title"=>Normalize(t.Title),"album"=>Normalize(t.Album),
+                "genre"=>Normalize(t.Genre),"year"=>t.Year>0?t.Year.ToString():"",
+                "format"=>Normalize(t.SourceLabel),"file"=>Normalize(Path.GetFileNameWithoutExtension(t.Path)),
+                _=>all??=Normalize(t.Title+" "+t.Artist+" "+t.Album+" "+t.Genre+" "+(t.Year>0?t.Year.ToString():"")+" "+Path.GetFileNameWithoutExtension(t.Path)+" "+t.SourceLabel)
+            };
+            if(term.Field is "year" or "format"){if(value!=term.Value)return false;}
+            else if(!value.Contains(term.Value,StringComparison.Ordinal))return false;
+        }
+        return true;
+    }
+    private static string SwapLayout(string s)
+    {
+        const string en="qwertyuiop[]asdfghjkl;'zxcvbnm,.\x60";
+        const string ru="йцукенгшщзхъфывапролджэячсмитьбюё";
+        var sb=new StringBuilder(s.Length);
+        foreach(char c in s.ToLowerInvariant())
+        {
+            int i=en.IndexOf(c);if(i>=0){sb.Append(ru[i]);continue;}
+            i=ru.IndexOf(c);sb.Append(i>=0?en[i]:c);
+        }
+        return sb.ToString();
+    }
     internal static IEnumerable<Track> Filter(IEnumerable<Track> source,string query)
     {
-        var tokens=Normalize(query).Split(' ',StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
-        if(tokens.Length==0)return source;
-        return source.Where(t=>{
-            string value=Normalize(t.Title+" "+t.Artist+" "+t.Album+" "+t.Genre+" "+(t.Year>0?t.Year.ToString():"")+" "+Path.GetFileNameWithoutExtension(t.Path));
-            return tokens.All(token=>value.Contains(token,StringComparison.Ordinal));
-        });
+        var terms=Parse(query);if(terms.Length==0)return source;
+        var list=source as IList<Track>??source.ToList();
+        var direct=list.Where(t=>Matches(t,terms)).ToList();
+        if(direct.Count>0)return direct;
+        // Correct a wrong keyboard layout only if the literal search found nothing.
+        var corrected=terms.Select(t=>t.Field is "year" or "format"?t:t with{Value=Normalize(SwapLayout(t.Value))}).ToArray();
+        if(corrected.SequenceEqual(terms)||corrected.Any(t=>t.Value.Length==0))return direct;
+        return list.Where(t=>Matches(t,corrected)).ToList();
     }
 }
 internal static class LibraryRepair

@@ -39,6 +39,8 @@ internal static class PlaybackTools
         "length"=>tracks.OrderByDescending(t=>t.Length),
         "added"=>tracks.OrderByDescending(t=>t.AddedAt),
         "popular"=>tracks.OrderByDescending(t=>t.PlayCount),
+        "year"=>tracks.OrderByDescending(t=>t.Year).ThenBy(t=>t.TitleLabel),
+        "lastPlayed"=>tracks.OrderByDescending(t=>t.LastPlayed),
         _=>tracks
     }).ToList();
 }

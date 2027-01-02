@@ -82,6 +82,20 @@ internal static class SelfTest
         Check(!new LibraryFilter().Active&&new LibraryFilter(Year:0).Active,"Filter reset and active indicator");
         var selection=new[]{new Track{Title="A",PlayCount=3},new Track{Title="B",PlayCount=0},new Track{Title="C",PlayCount=7}};
         Check(LibraryTools.Smart(selection,"popular").Select(t=>t.Title).SequenceEqual(new[]{"C","A"})&&LibraryTools.Smart(selection,"unplayed").Single().Title=="B","Smart playlists");
+        var now=new DateTime(2026,12,24,0,0,0,DateTimeKind.Utc);
+        var recentAdded=new Track{Title="New",Path="fresh.flac",AddedAt=now.AddDays(-2),Length=420,Genre="Инди"};
+        var remembered=new Track{Title="Old",Favorite=true,PlayCount=3,LastPlayed=now.AddDays(-80),AddedAt=now.AddDays(-90),Artist="Artist",Album="Album"};
+        var recentlyPlayed=new Track{Title="Recent",Favorite=true,LastPlayed=now.AddDays(-1)};
+        var smartTracks=new[]{recentAdded,remembered,recentlyPlayed};
+        Check(LibraryTools.SmartKinds.Length==9&&LibraryTools.Smart(smartTracks,"added",now).Single()==recentAdded,"Nine smart collections and recent additions");
+        Check(LibraryTools.Smart(smartTracks,"rediscover",now).Single()==remembered,"Rediscovery excludes recently played favorites");
+        Check(LibraryTools.Smart(smartTracks,"lossless",now).Single()==recentAdded&&LibraryTools.Smart(smartTracks,"long",now).Single()==recentAdded,"Format and long track collections");
+        var customRule=new SmartRule(Guid.NewGuid().ToString(),"Инди","жанр:инди",new LibraryFilter(Format:"FLAC"));
+        var customState=new LibraryState{SmartRules=[customRule]};
+        var customCopy=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(customState))!;
+        Check(customCopy.SmartRules.Single().Apply(smartTracks).Single()==recentAdded,"Dynamic rule JSON roundtrip");
+        var importedRules=new LibraryState();LibraryBackup.Merge(importedRules,customCopy);LibraryBackup.Merge(importedRules,customCopy);
+        Check(importedRules.SmartRules.Count==1,"Backup merges smart rules without duplication");
         string folder=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
         try{
             string a=Path.Combine(folder,"a.mp3"),b=Path.Combine(folder,"b.mp3"),c=Path.Combine(folder,"c.mp3");
@@ -132,6 +146,12 @@ internal static class SelfTest
         Check(TempoAnalysis.Estimate(new double[1000])==0,"BPM silence");
         qa.Artist="Artist";qb.Artist="Artist";qc.Artist="Different";qa.Bpm=120;qb.Bpm=122;
         Check(Recommendations.Similar(new[]{qa,qb,qc},qa).First()==qb,"Local similar tracks");
+        var moodSeed=new Track{Title="A",Artist="A",Genre="Рок",Length=180};
+        var moodMatch=new Track{Title="B",Artist="B",Genre="рок",Length=200};
+        var lengthOnly=new Track{Title="C",Artist="C",Genre="Поп",Length=180};
+        Check(Recommendations.Similar([moodSeed,moodMatch,lengthOnly],moodSeed).SequenceEqual(new[]{moodMatch}),"Similar tracks use genre, not duration alone");
+        var variety=Recommendations.Wave(Enumerable.Range(0,12).Select(i=>new Track{Artist=i<6?"A":"B",Favorite=i<6}),12,new Random(3),now);
+        Check(variety.Take(10).Zip(variety.Skip(1).Take(9)).All(x=>x.First.Artist!=x.Second.Artist),"Wave diversifies adjacent artists while alternatives remain");
         var watch=System.Diagnostics.Stopwatch.StartNew();
         var large=Enumerable.Range(0,10000).Select(i=>new Track{Path=$"track{i}.mp3",Title=$"Title {i:D5}",Artist=$"Artist {i%100}",PlayCount=i%5}).ToList();
         var wave=Recommendations.Wave(large,50,new Random(42));
@@ -156,6 +176,11 @@ internal static class SelfTest
         var searchTrack=new Track{Title="Ёлки — огни",Artist="Полярный свет",Album="Моменты",Path="night_city.mp3"};
         Check(LibrarySearch.Filter([searchTrack],"СВЕТ елки").Single()==searchTrack&&LibrarySearch.Filter([searchTrack],"city полярный").Single()==searchTrack,"Multiword search across fields and ё/е");
         Check(!LibrarySearch.Filter([searchTrack],"нет елки").Any(),"Search requires every word");
+        searchTrack.Genre="Инди";searchTrack.Year=2024;
+        Check(LibrarySearch.Filter([searchTrack],"исполнитель:\"Полярный свет\" жанр:инди год:2024 формат:mp3").Single()==searchTrack,"Scoped search with quoted phrase and multiple fields");
+        Check(!LibrarySearch.Filter([searchTrack],"альбом:полярный").Any()&&!LibrarySearch.Filter([searchTrack],"год:202").Any(),"Search scopes fields and exact year");
+        Check(LibrarySearch.Filter([searchTrack],"gjkzhysq cdtn").Single()==searchTrack,"Wrong keyboard layout fallback");
+        Check(LibrarySearch.Filter([searchTrack],"artist:\"полярный свет\"").Single()==searchTrack,"English search aliases");
         watch.Restart();Check(LibrarySearch.Filter(large,"artist 42").Count()>0,"10,000 track multiword search");passed.Add($"PERF 10,000 track search: {watch.ElapsedMilliseconds} ms");
         string folder4=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder4);
         try{

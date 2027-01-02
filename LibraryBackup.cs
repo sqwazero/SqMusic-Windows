@@ -38,6 +38,12 @@ internal static class LibraryBackup
             if(target.Playlists.Any(x=>StringComparer.OrdinalIgnoreCase.Equals(x.Name,name)&&x.Paths.SequenceEqual(paths,StringComparer.OrdinalIgnoreCase)))continue;
             target.Playlists.Add(new Playlist{Name=PlaylistFiles.UniqueName(name,target.Playlists),Paths=paths});lists++;
         }
+        foreach(var rule in incoming.SmartRules??[])
+        {
+            if(rule==null||!Guid.TryParse(rule.Id,out _)||string.IsNullOrWhiteSpace(rule.Name)||rule.Query==null||rule.Filter==null)continue;
+            if(target.SmartRules.Any(x=>x.Id==rule.Id||(x.Name==rule.Name&&x.Query==rule.Query&&x.Filter==rule.Filter)))continue;
+            target.SmartRules.Add(rule);lists++;
+        }
         target.History=target.History.Concat(incoming.History.Where(h=>h!=null&&!string.IsNullOrWhiteSpace(h.Path)&&index.ContainsKey(h.Path))).Distinct().OrderByDescending(h=>h.PlayedAt).Take(500).ToList();
         return(added,lists);
     }

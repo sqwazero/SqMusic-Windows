@@ -2,26 +2,44 @@ namespace SqMusic;
 internal static class Recommendations
 {
     private static bool Known(string value)=>!string.IsNullOrWhiteSpace(value)&&value!="—"&&value!="Неизвестный исполнитель";
-    private static bool Same(string a,string b)=>Known(a)&&Known(b)&&StringComparer.CurrentCultureIgnoreCase.Equals(a,b);
+    private static string Key(string value)=>LibrarySearch.Normalize(DisplayMetadata.Clean(value));
+    private static bool Same(string a,string b)=>Known(a)&&Known(b)&&Key(a).Length>0&&Key(a)==Key(b);
     internal static List<Track> Similar(IEnumerable<Track> tracks,Track seed,int limit=50)
     {
-        return tracks.Where(t=>t!=seed).Select(t=>
+        return tracks.Where(t=>t!=seed&&(string.IsNullOrEmpty(t.Path)||!string.Equals(t.Path,seed.Path,StringComparison.OrdinalIgnoreCase))).Select(t=>
         {
-            double score=(Same(t.Artist,seed.Artist)?6:0)+(Same(t.Album,seed.Album)?3:0);
+            bool artist=Same(t.Artist,seed.Artist),album=artist&&Same(t.Album,seed.Album);
+            double score=(artist?7:0)+(album?4:0)+(Same(t.Genre,seed.Genre)?4:0);
             if(t.Bpm>0&&seed.Bpm>0){double diff=Math.Abs(t.Bpm-seed.Bpm);score+=Math.Max(0,3-diff/10);}
-            if(t.Length>0&&seed.Length>0)score+=Math.Max(0,1-Math.Abs(t.Length-seed.Length)/180);
+            if(score>0&&t.Year>0&&seed.Year>0&&Math.Abs((long)t.Year-seed.Year)<=3)score+=.6;
+            // Duration alone is not evidence that two tracks sound similar.
+            if(score>0&&t.Length>0&&seed.Length>0)score+=Math.Max(0,.5-Math.Abs(t.Length-seed.Length)/360);
             return(Track:t,Score:score);
         }).Where(x=>x.Score>0).OrderByDescending(x=>x.Score).ThenByDescending(x=>x.Track.Favorite).ThenBy(x=>x.Track.Title).Take(limit).Select(x=>x.Track).ToList();
     }
-    internal static List<Track> Wave(IEnumerable<Track> tracks,int limit=50,Random? random=null)
+    internal static List<Track> Wave(IEnumerable<Track> tracks,int limit=50,Random? random=null,DateTime? now=null)
     {
-        random??=Random.Shared;var list=tracks.Distinct().ToList();
-        var affinity=list.Where(t=>Known(t.Artist)).GroupBy(t=>t.Artist,StringComparer.CurrentCultureIgnoreCase).ToDictionary(g=>g.Key,g=>g.Sum(t=>(t.Favorite?5.0:0)+Math.Log(1+Math.Max(0,t.PlayCount))),StringComparer.CurrentCultureIgnoreCase);
-        return list.Select(t=>
+        random??=Random.Shared;var time=now??DateTime.UtcNow;var list=tracks.Distinct().ToList();
+        var affinity=list.Where(t=>Known(t.Artist)).GroupBy(t=>Key(t.Artist)).ToDictionary(g=>g.Key,g=>g.Sum(t=>(t.Favorite?5.0:0)+Math.Log(1+Math.Max(0,t.PlayCount))));
+        var genres=list.Where(t=>Known(t.Genre)).GroupBy(t=>Key(t.Genre)).ToDictionary(g=>g.Key,g=>g.Sum(t=>(t.Favorite?2.0:0)+Math.Log(1+Math.Max(0,t.PlayCount))));
+        var ranked=list.Select(t=>
         {
-            double weight=1+(t.Favorite?3:0)+Math.Min(5,Math.Log(1+Math.Max(0,t.PlayCount)))+Math.Min(4,affinity.GetValueOrDefault(t.Artist??"")*.25)+(t.PlayCount==0?1:0);
-            if(t.LastPlayed> DateTime.UtcNow.AddHours(-2))weight*=.6;
-            return(Track:t,Key:-Math.Log(Math.Max(1e-10,random.NextDouble()))/weight);
-        }).OrderBy(x=>x.Key).Take(limit).Select(x=>x.Track).ToList();
+            string artist=Key(t.Artist);
+            double weight=1+(t.Favorite?3:0)+Math.Min(5,Math.Log(1+Math.Max(0,t.PlayCount)))+Math.Min(4,affinity.GetValueOrDefault(artist)*.25)+Math.Min(2,genres.GetValueOrDefault(Key(t.Genre))*.1)+(t.PlayCount==0?1.5:0);
+            if(t.LastPlayed>time.AddHours(-2))weight*=.35;
+            return(Track:t,Artist:artist,Key:-Math.Log(Math.Max(1e-10,random.NextDouble()))/weight);
+        }).OrderBy(x=>x.Key).ToList();
+        var result=new List<Track>();string previous="";
+        while(result.Count<limit&&ranked.Count>0)
+        {
+            int pick=0;
+            if(previous.Length>0&&ranked[0].Artist==previous)
+            {
+                int next=ranked.FindIndex(x=>x.Artist!=previous);
+                if(next>=0)pick=next;
+            }
+            var item=ranked[pick];ranked.RemoveAt(pick);result.Add(item.Track);previous=item.Artist;
+        }
+        return result;
     }
 }
