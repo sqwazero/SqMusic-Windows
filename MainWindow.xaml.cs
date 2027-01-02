@@ -215,7 +215,7 @@ public partial class MainWindow : Window
     {
         if(!ready)return;
         bool show=!rightHidden&&ActualWidth>=1030&&ActualHeight>=650;
-        RightPanel.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        RightPanel.Visibility=show?(focusMode?Visibility.Hidden:Visibility.Visible):Visibility.Collapsed;
         RightColumn.Width=new GridLength(show?250:0);
         bool shortWindow=ActualHeight<650;
         FocusTitle.FontSize=shortWindow?28:36;FocusTitle.MaxHeight=shortWindow?72:94;
@@ -560,6 +560,7 @@ public partial class MainWindow : Window
     private void Focus_Click(object s,RoutedEventArgs e)
     {
         focusMode=!focusMode;FocusPanel.Visibility=focusMode?Visibility.Visible:Visibility.Collapsed;SearchHost.Visibility=focusMode?Visibility.Hidden:Visibility.Visible;
+        Sidebar.Visibility=MainSurface.Visibility=focusMode?Visibility.Hidden:Visibility.Visible;UpdateResponsiveLayout();
         if(!focusMode&&fullFocus)ExitCinema();
         if(focusMode&&state.Animations&&!state.Economy)FocusPanel.BeginAnimation(OpacityProperty,new DoubleAnimation(.2,1,TimeSpan.FromMilliseconds(Math.Clamp(state.AnimationMs,100,320))));
         UpdateSpectrumActivity();
@@ -572,13 +573,18 @@ public partial class MainWindow : Window
         {
             beforeFocus=WindowState;if(!focusMode)Focus_Click(s,e);fullFocus=true;
             MainHeader.Visibility=Visibility.Collapsed;ChromeRow.Height=new GridLength(0);RootLayout.Margin=new Thickness(14,12,14,12);
-            System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight=0;FullFocusButton.Content="Выйти из киноэкрана";WindowState=WindowState.Maximized;
+            SetCaptionHeight(0);FullFocusButton.Content="Выйти из киноэкрана";WindowState=WindowState.Maximized;
         }
+    }
+    private void SetCaptionHeight(double height)
+    {
+        var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(this);if(chrome==null)return;
+        if(chrome.IsFrozen){chrome=(System.Windows.Shell.WindowChrome)chrome.Clone();System.Windows.Shell.WindowChrome.SetWindowChrome(this,chrome);}chrome.CaptionHeight=height;
     }
     private void ExitCinema()
     {
         fullFocus=false;MainHeader.Visibility=Visibility.Visible;ChromeRow.Height=new GridLength(62);RootLayout.Margin=new Thickness(14,0,14,12);
-        System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight=62;FullFocusButton.Content="Киноэкран";WindowState=beforeFocus;
+        SetCaptionHeight(62);FullFocusButton.Content="Киноэкран";WindowState=beforeFocus;
     }
     private void Visualizer_Click(object s,RoutedEventArgs e)
     {
