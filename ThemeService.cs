@@ -7,11 +7,11 @@ public static class ThemeService
     public static readonly string[] Names=["Аметист","Океан","Янтарь","Графит","Розовый кварц"];
     public static Color Preset(string? theme)=>theme switch
     {
-        "Океан"=>Color.FromRgb(66,153,187),
-        "Янтарь"=>Color.FromRgb(212,139,65),
-        "Графит"=>Color.FromRgb(120,130,148),
-        "Розовый кварц"=>Color.FromRgb(200,100,147),
-        _=>Color.FromRgb(144,107,223)
+        "Океан"=>Color.FromRgb(76,201,240),
+        "Янтарь"=>Color.FromRgb(244,162,97),
+        "Графит"=>Color.FromRgb(148,163,184),
+        "Розовый кварц"=>Color.FromRgb(244,114,182),
+        _=>Color.FromRgb(139,124,255)
     };
     public static Color Blend(Color a,Color b,double t)=>Color.FromRgb((byte)Math.Round(a.R+(b.R-a.R)*t),(byte)Math.Round(a.G+(b.G-a.G)*t),(byte)Math.Round(a.B+(b.B-a.B)*t));
     public static Color ArtworkColor(BitmapSource? image,Color fallback)
@@ -38,7 +38,7 @@ public static class ThemeService
         }
         catch{return fallback;}
     }
-    public static Color Accent(Color seed)=>Blend(seed,Colors.White,.36);
+    public static Color Accent(Color seed)=>Blend(seed,Colors.White,.26);
     private static double Luminance(Color color)
     {
         double Linear(byte v){double c=v/255.0;return c<=.04045?c/12.92:Math.Pow((c+.055)/1.055,2.4);}
@@ -46,12 +46,12 @@ public static class ThemeService
     }
     internal static double Contrast(Color a,Color b){double x=Luminance(a),y=Luminance(b);return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
     internal static Color AccentInk(Color accent)=>Contrast(accent,Colors.White)>Contrast(accent,Color.FromRgb(18,16,24))?Colors.White:Color.FromRgb(18,16,24);
-    internal static Color SurfaceSeed(Color seed,int strength)=>Blend(Color.FromRgb(113,111,135),seed,strength switch{0=>.12,2=>.72,_=>.34});
+    internal static Color SurfaceSeed(Color seed,int strength)=>Blend(Color.FromRgb(112,118,132),seed,strength switch{0=>.10,2=>.64,_=>.30});
     public static void Apply(string? theme,BitmapSource? artwork,bool auto,bool light=false,int strength=1)
     {
         var seed=Preset(theme);if(auto)seed=ArtworkColor(artwork,seed);
-        var accent=light?Blend(seed,Colors.Black,.27):Accent(seed);var baseColor=light?Color.FromRgb(243,245,248):Color.FromRgb(12,13,16);
-        var surfaceSeed=SurfaceSeed(seed,strength);double wash=strength==2?1:strength==0 ? .48 : .68;var surface=Blend(baseColor,light?Colors.White:Color.FromRgb(33,35,42),light ? .70 : .28);
+        var accent=light?Blend(seed,Colors.Black,.22):Accent(seed);var baseColor=light?Color.FromRgb(246,247,250):Color.FromRgb(10,12,18);
+        var surfaceSeed=SurfaceSeed(seed,strength);double wash=strength==2?1:strength==0 ? .48 : .68;var surface=Blend(baseColor,light?Colors.White:Color.FromRgb(29,34,46),light ? .72 : .30);
         var resources=Application.Current.Resources;
         void Brush(string key,Color c)=>resources[key]=new SolidColorBrush(c);
         Brush("Ink",light?Color.FromRgb(27,29,39):Color.FromRgb(245,244,252));Brush("Muted",light?Color.FromRgb(84,86,101):Color.FromRgb(162,160,178));

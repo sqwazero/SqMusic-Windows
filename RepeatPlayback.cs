@@ -30,15 +30,33 @@ internal sealed class SegmentLoopProvider:ISampleProvider
     public WaveFormat WaveFormat=>source.WaveFormat;
     internal SegmentLoopProvider(AudioFileReader reader):this(reader,()=>reader.Position/reader.WaveFormat.BlockAlign,frame=>reader.Position=frame*reader.WaveFormat.BlockAlign){}
     internal SegmentLoopProvider(ISampleProvider source,Func<long> positionFrames,Action<long> seekFrames){this.source=source;this.positionFrames=positionFrames;this.seekFrames=seekFrames;}
+    private static bool TryFrame(double seconds,int sampleRate,out long frame)
+    {
+        frame=0;
+        if(!double.IsFinite(seconds)||seconds<0||sampleRate<=0)return false;
+        double value=Math.Round(seconds*sampleRate);
+        // The double representation of long.MaxValue is 2^63. Reject that
+        // boundary as well, otherwise the cast can produce a negative frame.
+        if(!double.IsFinite(value)||value<0||value>=(double)long.MaxValue)return false;
+        frame=(long)value;return true;
+    }
     internal void SetRange(double? a,double? b)
     {
         lock(gate)
         {
             if(a==null||b==null||!RepeatNavigation.ValidRange(a.Value,b.Value,double.MaxValue)){begin=end=null;return;}
-            begin=(long)Math.Round(a.Value*WaveFormat.SampleRate);end=(long)Math.Round(b.Value*WaveFormat.SampleRate);
+            if(!TryFrame(a.Value,WaveFormat.SampleRate,out long first)){begin=end=null;return;}
+            if(!TryFrame(b.Value,WaveFormat.SampleRate,out long last)){begin=end=null;return;}
+            if(first>=last){begin=end=null;return;}
+            begin=first;end=last;
         }
     }
-    internal void Seek(double seconds){lock(gate)seekFrames((long)Math.Round(Math.Max(0,seconds)*WaveFormat.SampleRate));}
+    internal void Seek(double seconds)
+    {
+        if(!double.IsFinite(seconds))return;
+        if(!TryFrame(Math.Max(0,seconds),WaveFormat.SampleRate,out long frame))return;
+        lock(gate)seekFrames(frame);
+    }
     public int Read(float[] buffer,int offset,int count)
     {
         lock(gate)

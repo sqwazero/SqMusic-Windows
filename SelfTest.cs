@@ -43,6 +43,12 @@ internal static class SelfTest
         Check(Equalizer.UpgradeGains(Enumerable.Repeat(float.NaN,15).ToArray()).All(x=>x==0),"EQ sanitizes invalid gains");
         var eqTest=new Equalizer(new TestSamples(Enumerable.Repeat(.5f,128).ToArray(),8000),Enumerable.Repeat(8f,15).ToArray(),8);
         var eqBuffer=new float[128];Check(eqTest.Read(eqBuffer,0,eqBuffer.Length)==128&&eqBuffer.All(float.IsFinite),"EQ handles high boost and low sample rate");
+        var splitGains=Enumerable.Repeat(0f,15).ToArray();splitGains[8]=8;
+        var fullEq=new Equalizer(new TestSamples([.5f,.25f,.5f,.25f],8000,2),splitGains);
+        var splitEq=new Equalizer(new TestSamples([.5f,.25f,.5f,.25f],8000,2),splitGains);
+        var fullEqBuffer=new float[4];var splitEqBuffer=new float[4];fullEq.Read(fullEqBuffer,0,fullEqBuffer.Length);
+        for(int i=0;i<splitEqBuffer.Length;i++)splitEq.Read(splitEqBuffer,i,1);
+        Check(fullEqBuffer.Zip(splitEqBuffer,(a,b)=>Math.Abs(a-b)).All(d=>d<.0001),"EQ preserves stereo channel phase across partial reads");
         var limiter=new PeakLimiter(new TestSamples([2f,1f,-4f,-2f,float.NaN,float.PositiveInfinity],44100,2));
         var limited=new float[6];Check(limiter.Read(limited,0,6)==6&&limited.All(x=>float.IsFinite(x)&&Math.Abs(x)<=PeakLimiter.Ceiling)&&Math.Abs(limited[1]/limited[0]-.5)<.001,"Peak limiter bounds samples and preserves stereo balance");
         Check(Math.Abs(AudioLevel.GatedRms([0,.000001,.04,.04])-.2)<.00001&&AudioLevel.GatedRms([0,0])==0,"RMS gate excludes silence");
@@ -54,6 +60,13 @@ internal static class SelfTest
         var loop=new SegmentLoopProvider(loopSource,()=>loopSource.FramePosition,x=>loopSource.FramePosition=x);loop.SetRange(1,2);
         var loopBuffer=new float[10];Check(loop.Read(loopBuffer,0,10)==10&&loopBuffer.SequenceEqual(new float[]{4,5,6,7,4,5,6,7,4,5}),"A-B loop fills buffer across sample boundaries");
         loop.SetRange(null,null);Check(loop.Read(loopBuffer,0,2)==2&&loopBuffer[0]==6&&loopBuffer[1]==7,"Clearing loop resumes linear playback");
+        var invalidLoopSource=new TestSamples([1,2,3,4],4);
+        var invalidLoop=new SegmentLoopProvider(invalidLoopSource,()=>invalidLoopSource.FramePosition,x=>invalidLoopSource.FramePosition=x);
+        invalidLoop.SetRange(0,double.MaxValue);var invalidBuffer=new float[1];
+        Check(invalidLoop.Read(invalidBuffer,0,1)==1&&invalidBuffer[0]==1,"Invalid A-B range is bypassed safely");
+        invalidLoop.Seek(double.NaN);invalidLoop.Seek(double.PositiveInfinity);
+        Check(invalidLoopSource.FramePosition==1,"Invalid seek does not move the decoder");
+        invalidLoop.Seek(-1);Check(invalidLoopSource.FramePosition==0,"Negative seek remains clamped to the beginning");
         Check(Equalizer.UpgradeGains(new float[10]).All(x=>x==0),"Flat EQ defaults");
         Check(AudioLevel.GainDb(.01,.1)==6&&AudioLevel.GainDb(.5,.99)<-8&&AudioLevel.GainDb(0,0)==0,"Bounded RMS normalization");
         newer.BassBoost=3;newer.Normalize=true;newer.CrossfadeSeconds=2;newer.GlobalKeys=true;
@@ -140,7 +153,14 @@ internal static class SelfTest
         passed.Add($"PERF 10,000 track wave and sort: {watch.ElapsedMilliseconds} ms");
         var control=new OutputControl(new TestSamples([1,1,1,1],44100,2)){Volume=.5f,Balance=1};
         var stereo=new float[4];Check(control.Read(stereo,0,4)==4&&stereo.SequenceEqual(new float[]{0,.5f,0,.5f}),"Stereo balance and volume");
+        var balanced=new OutputControl(new TestSamples([1f,2f,3f,4f],44100,2)){Balance=1};var odd=new float[1];
+        Check(balanced.Read(odd,0,1)==1&&odd[0]==0&&balanced.Read(odd,0,1)==1&&odd[0]==2,"Output balance preserves channel phase across partial reads");
+        var fullGain=new GainProvider(new TestSamples([.5f,.25f,.5f,.25f],44100,2));var splitGain=new GainProvider(new TestSamples([.5f,.25f,.5f,.25f],44100,2));
+        fullGain.SetDb(6);splitGain.SetDb(6);var fullGainBuffer=new float[4];var splitGainBuffer=new float[4];fullGain.Read(fullGainBuffer,0,4);
+        for(int i=0;i<4;i++)splitGain.Read(splitGainBuffer,i,1);
+        Check(fullGainBuffer.Zip(splitGainBuffer,(a,b)=>Math.Abs(a-b)).All(d=>d<.0001),"Gain smoothing preserves frame phase across partial reads");
         Check(OutputAudio.Speed(new TestSamples([1,2]),1.25).WaveFormat.SampleRate==44100,"Speed conversion preserves output rate");
+        Check(OutputAudio.Speed(new TestSamples([1,2]),double.NaN).WaveFormat.SampleRate==44100&&OutputAudio.Speed(new TestSamples([1,2]),double.PositiveInfinity).WaveFormat.SampleRate==44100,"Invalid speed falls back to the original rate");
         string folder3=Path.Combine(Path.GetTempPath(),"SqMusic-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder3);
         try{
             watch.Restart();var db=new ListeningStore(Path.Combine(folder3,"listening.db"));var today=DateTime.Today;

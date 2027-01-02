@@ -837,9 +837,9 @@ public partial class MainWindow : Window
     private void ApplyDensity()
     {
         var res=Application.Current.Resources;bool compact=state.CompactList;
-        res["TrackCover"]=compact?32d:40d;res["TrackPadding"]=new Thickness(7,compact?3:5,7,compact?3:5);
-        res["SpotlightCover"]=compact?84d:112d;res["SpotlightFont"]=compact?22d:25d;
-        res["SpotlightPadding"]=new Thickness(14,compact?8:12,14,compact?8:12);
+        res["TrackCover"]=compact?36d:44d;res["TrackPadding"]=new Thickness(8,compact?5:7,8,compact?5:7);
+        res["SpotlightCover"]=compact?96d:120d;res["SpotlightFont"]=compact?24d:28d;
+        res["SpotlightPadding"]=new Thickness(18,compact?12:16,18,compact?12:16);
         DensityButton.Foreground=(Brush)FindResource(compact?"Accent":"Ink");
         DensityButton.ToolTip=compact?"Компактный список · переключить":"Обычный список · переключить";
     }

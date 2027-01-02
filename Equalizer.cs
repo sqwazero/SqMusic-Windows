@@ -6,6 +6,7 @@ public sealed class Equalizer : ISampleProvider
     private readonly ISampleProvider source;
     private readonly object gate=new();
     private BiQuadFilter[][] filters=[];
+    private int channel;
     public static readonly float[] Frequencies=[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000];
     private static readonly float[] OldTen=[31,62,125,250,500,1000,2000,4000,8000,16000];
     private static readonly float[] OldFive=[80,250,1000,4000,12000];
@@ -47,13 +48,20 @@ public sealed class Equalizer : ISampleProvider
         int n=source.Read(buffer,offset,count);
         lock(gate)
         {
-            if(!enabled)return n;
-            for(int i=0;i<n;i++)
+            int channels=WaveFormat.Channels;
+            if(enabled&&channels>0&&filters.Length==channels)
             {
-                float v=buffer[offset+i]*headroom;
-                foreach(var filter in filters[i%WaveFormat.Channels])v=filter.Transform(v);
-                buffer[offset+i]=float.IsFinite(v)?v:0;
+                for(int i=0;i<n;i++)
+                {
+                    int currentChannel=(channel+i)%channels;
+                    float v=buffer[offset+i]*headroom;
+                    foreach(var filter in filters[currentChannel])v=filter.Transform(v);
+                    buffer[offset+i]=float.IsFinite(v)?v:0;
+                }
             }
+            // Keep the phase even while the EQ is bypassed, so enabling it
+            // cannot swap left and right channels after a partial read.
+            if(channels>0)channel=(channel+n)%channels;
         }
         return n;
     }

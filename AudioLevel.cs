@@ -47,18 +47,24 @@ public sealed class GainProvider : ISampleProvider
     private readonly ISampleProvider source;
     private float current=1;
     private volatile float target=1;
+    private int channel;
     public GainProvider(ISampleProvider source)=>this.source=source;
     public WaveFormat WaveFormat=>source.WaveFormat;
     public void SetDb(float db)=>target=float.IsFinite(db)?(float)Math.Pow(10,Math.Clamp(db,-12,6)/20):1;
     public int Read(float[] buffer,int offset,int count)
     {
         int n=source.Read(buffer,offset,count),channels=WaveFormat.Channels;
+        if(channels<=0)return n;
         float step=1f/Math.Max(1,WaveFormat.SampleRate/8);
-        for(int i=0;i<n;i+=channels)
+        for(int i=0;i<n;i++)
         {
-            current+=Math.Clamp(target-current,-step,step);
-            for(int c=0;c<channels&&i+c<n;c++)buffer[offset+i+c]*=current;
+            int currentChannel=(channel+i)%channels;
+            // Update gain once per frame, including when a read starts or
+            // ends between the left and right channel.
+            if(currentChannel==0)current+=Math.Clamp(target-current,-step,step);
+            buffer[offset+i]*=current;
         }
+        channel=(channel+n)%channels;
         return n;
     }
 }
