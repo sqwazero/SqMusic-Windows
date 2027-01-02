@@ -5,7 +5,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-2022
@@ -19,7 +19,7 @@ jobs:
       - name: Build
         run: dotnet build SqMusic.csproj -c Release -r win-x64 --no-restore
       - name: Publish portable EXE
-        run: dotnet publish SqMusic.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -o publish
+        run: dotnet publish SqMusic.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o publish
       - name: Run offline library and audio tests
         shell: pwsh
         run: |
@@ -33,6 +33,13 @@ jobs:
         run: |
           if (!(Test-Path publish/SqMusic.exe)) { throw "SqMusic.exe not found" }
           Get-Item publish/SqMusic.exe | Select-Object Name, Length
+      - name: Export portable executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPORT_FILE: publish/SqMusic.exe
+          EXPORT_MANIFEST: .sqmusic-portable.json
+        run: pwsh -NoProfile -File .github/export-artifact.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: SqMusic-Windows-x64
@@ -73,6 +80,13 @@ jobs:
           $u = Start-Process -FilePath $uninstall -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
           if (!$u.WaitForExit(60000)) { $u.Kill(); throw "Uninstall test timed out" }
           if ($u.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'SqMusic.exe'))) { throw "Uninstall test failed" }
+      - name: Export Windows installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPORT_FILE: dist/SqMusic-Setup-4.2.0.exe
+          EXPORT_MANIFEST: .sqmusic-installer.json
+        run: pwsh -NoProfile -File .github/export-artifact.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: SqMusic-4.2-Installer-x64
