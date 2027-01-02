@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         state.ScanMinutes=state.ScanMinutes is 1 or 5 or 15 or 30?state.ScanMinutes:5;scanTimer.Interval=TimeSpan.FromMinutes(state.ScanMinutes);
         state.Speed=state.Speed is .75 or 1 or 1.25 or 1.5 or 2?state.Speed:1;state.Balance=Math.Clamp(state.Balance,-1,1);state.Gains=Equalizer.UpgradeGains(state.Gains);state.BassBoost=float.IsFinite(state.BassBoost)?Math.Clamp(state.BassBoost,0,8):0;state.CrossfadeSeconds=Math.Clamp(state.CrossfadeSeconds,0,5);
         Volume.Value=Math.Clamp(state.Volume,0,1);
-        ThemeService.Apply(state.Theme,null,false,state.LightTheme,state.AccentStrength);ApplyDensity();
+        ThemeService.Apply(state.Theme,null,false,state.LightTheme,state.AccentStrength,state.Economy?0:state.GlassAmount);ApplyDensity();
         ready=true;
         shuffle=state.Shuffle;repeatMode=RepeatNavigation.Migrate(state.RepeatMode,state.Repeat);
         ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");
@@ -167,41 +167,46 @@ public partial class MainWindow : Window
             MiniSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));FocusSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));SpectrumLabel.Text="Спектр · демонстрация";
             Seek.Maximum=240;Seek.Value=84;Elapsed.Text="1:24";Duration.Text="4:00";timer.Stop();
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
-            Capture(Path.Combine(dir,"SqMusic-4.2-main.png"));
-            loopA=24;loopB=48;UpdateRepeatButton();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-loop.png"));ClearSegment();
-            state.CompactList=false;ApplyDensity();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-comfortable.png"));state.CompactList=true;ApplyDensity();
-            state.CleanNames=false;Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-raw-tags.png"));state.CleanNames=true;Refresh();
-            Width=1280;Height=690;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-desktop-720.png"));Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            Capture(Path.Combine(dir,"SqMusic-4.3-main.png"));
+            var oldTheme=state.Theme;var oldAuto=state.AutoAccent;var oldGlass=state.GlassAmount;
+            state.AutoAccent=false;state.GlassAmount=80;state.Theme="Мята";ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-mint.png"));
+            state.Theme="Закат";ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-sunset.png"));
+            state.Theme=oldTheme;state.AutoAccent=oldAuto;state.GlassAmount=oldGlass;ApplyTheme();
+            loopA=24;loopB=48;UpdateRepeatButton();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-loop.png"));ClearSegment();
+            state.CompactList=false;ApplyDensity();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-comfortable.png"));state.CompactList=true;ApplyDensity();
+            state.CleanNames=false;Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-raw-tags.png"));state.CleanNames=true;Refresh();
+            Width=1280;Height=690;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-desktop-720.png"));Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             try{using var probe=new SystemMedia(new WindowInteropHelper(this).Handle,Dispatcher,(_,_)=>{});probe.Update(current,true,true,true,false);probe.Timeline(84,240,true);await Task.Delay(150);File.WriteAllText(Path.Combine(dir,"system-media-probe.txt"),"SMTC interop initialized on Windows runner.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"system-media-probe.txt"),"SMTC unavailable in runner session: "+ex.Message);}
-            var visualDemo=new VisualizerWindow(()=>{},()=>{},()=>{},false){Owner=this};visualDemo.Show();visualDemo.Update(current,true,true);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-4.2-ring.png"));visualDemo.SelectMode(1);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-4.2-mirror.png"));visualDemo.Close();
-            current.Genre="Инди";current.Year=2026;current.TrackNumber=1;var editDemo=new TrackEditWindow(current,false){Owner=this};editDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(editDemo,Path.Combine(dir,"SqMusic-4.2-tags.png"));editDemo.Close();
-            SearchBox.Text="север сияние";Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-search.png"));SearchBox.Clear();Refresh();
-            var filterDemo=new FilterWindow(state.Tracks,new LibraryFilter(Genre:"Инди")){Owner=this};filterDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(filterDemo,Path.Combine(dir,"SqMusic-4.2-filters.png"));filterDemo.Close();
-            libraryFilter=new(Genre:"Инди");Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-filtered.png"));libraryFilter=new();Refresh();
+            var visualDemo=new VisualizerWindow(()=>{},()=>{},()=>{},false){Owner=this};visualDemo.Show();visualDemo.Update(current,true,true);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-4.3-ring.png"));visualDemo.SelectMode(1);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-4.3-mirror.png"));visualDemo.Close();
+            current.Genre="Инди";current.Year=2026;current.TrackNumber=1;var editDemo=new TrackEditWindow(current,false){Owner=this};editDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(editDemo,Path.Combine(dir,"SqMusic-4.3-tags.png"));editDemo.Close();
+            SearchBox.Text="север сияние";Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-search.png"));SearchBox.Clear();Refresh();
+            var filterDemo=new FilterWindow(state.Tracks,new LibraryFilter(Genre:"Инди")){Owner=this};filterDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(filterDemo,Path.Combine(dir,"SqMusic-4.3-filters.png"));filterDemo.Close();
+            libraryFilter=new(Genre:"Инди");Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-filtered.png"));libraryFilter=new();Refresh();
             var missingDemo=new LibraryWindow("Пропавшие файлы","Не найдено: 2. Выберите трек, чтобы указать новое расположение. Демонстрационные данные.",state.Tracks.Take(2).Select(t=>new CollectionItem(t.Path,t.Title,@"D:\Музыка\"+t.Title+".mp3",t.Artwork)),true,"Найти файл"){Owner=this};
-            missingDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(missingDemo,Path.Combine(dir,"SqMusic-4.2-repair.png"));missingDemo.Close();
-            state.WaveOnHome=true;Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-wave.png"));state.WaveOnHome=false;Refresh();
-            var statsDemo=new StatsWindow((start,end,months)=>new ListeningReport(5400,Enumerable.Range(0,7).Select(i=>new ListeningTotal(ListeningStore.Day(DateTime.Today.AddDays(i-6)),300+i*180)).ToList(),[new("Ночной город",1200),new("Тихие улицы",900)],[new("Полярный свет",2100),new("Север",800)])){Owner=this};statsDemo.Title="Sq Music · статистика (демо)";statsDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(statsDemo,Path.Combine(dir,"SqMusic-4.2-stats.png"));statsDemo.Close();
-            var queueDemo=new QueueWindow((_,_)=>{}){Owner=this};queueDemo.Update(queue,current);queueDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(queueDemo,Path.Combine(dir,"SqMusic-4.2-queue.png"));queueDemo.Close();
-            All_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-library.png"));
-            Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-compact.png"));
+            missingDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(missingDemo,Path.Combine(dir,"SqMusic-4.3-repair.png"));missingDemo.Close();
+            state.WaveOnHome=true;Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-wave.png"));state.WaveOnHome=false;Refresh();
+            var statsDemo=new StatsWindow((start,end,months)=>new ListeningReport(5400,Enumerable.Range(0,7).Select(i=>new ListeningTotal(ListeningStore.Day(DateTime.Today.AddDays(i-6)),300+i*180)).ToList(),[new("Ночной город",1200),new("Тихие улицы",900)],[new("Полярный свет",2100),new("Север",800)])){Owner=this};statsDemo.Title="Sq Music · статистика (демо)";statsDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(statsDemo,Path.Combine(dir,"SqMusic-4.3-stats.png"));statsDemo.Close();
+            var queueDemo=new QueueWindow((_,_)=>{}){Owner=this};queueDemo.Update(queue,current);queueDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(queueDemo,Path.Combine(dir,"SqMusic-4.3-queue.png"));queueDemo.Close();
+            All_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-library.png"));
+            Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-compact.png"));
             Width=1220;Height=760;Home_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             Focus_Click(this,new RoutedEventArgs());FocusSpectrum.SetFrame(example,false,(Brush)FindResource("Accent"));SpectrumLabel.Text="Спектр · демонстрация";
             await Task.Delay(250);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
-            Capture(Path.Combine(dir,"SqMusic-4.2-focus.png"));
-            Width=1280;Height=690;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-focus-720.png"));
-            state.Theme="Янтарь";state.AutoAccent=false;state.AccentStrength=1;ApplyTheme();Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-focus-small.png"));
+            Capture(Path.Combine(dir,"SqMusic-4.3-focus.png"));
+            FullFocus_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(250);Capture(Path.Combine(dir,"SqMusic-4.3-cinema.png"));FullFocus_Click(this,new RoutedEventArgs());Focus_Click(this,new RoutedEventArgs());
+            Width=1280;Height=690;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-focus-720.png"));
+            state.Theme="Янтарь";state.AutoAccent=false;state.AccentStrength=1;ApplyTheme();Width=980;Height=620;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-focus-small.png"));
             var work=WindowBounds.WorkArea(this);WindowState=WindowState.Maximized;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);await Task.Delay(150);
-            Capture(Path.Combine(dir,"SqMusic-4.2-maximized.png"));File.WriteAllText(Path.Combine(dir,"window-bounds.txt"),$"Maximum WPF window {ActualWidth:0}x{ActualHeight:0}; monitor usable area {work.Width:0}x{work.Height:0}.");
+            Capture(Path.Combine(dir,"SqMusic-4.3-maximized.png"));File.WriteAllText(Path.Combine(dir,"window-bounds.txt"),$"Maximum WPF window {ActualWidth:0}x{ActualHeight:0}; monitor usable area {work.Width:0}x{work.Height:0}.");
             WindowState=WindowState.Normal;Width=1220;Height=760;state.Theme="Аметист";state.AutoAccent=true;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
-            FocusLyrics_Click(this,new RoutedEventArgs());focusDocument=Lyrics.Parse("[00:00]Демонстрационная строка\n[00:04]Локальный текст песни\n[00:08]Синхронизируется с треком");FocusLyricsList.ItemsSource=focusDocument.Lines;FocusLyricsStatus.Text="Синхронный текст · демонстрация";FocusLyricsList.SelectedIndex=1;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-lyrics.png"));FocusLyrics_Click(this,new RoutedEventArgs());
+            FocusLyrics_Click(this,new RoutedEventArgs());focusDocument=Lyrics.Parse("[00:00]Демонстрационная строка\n[00:04]Локальный текст песни\n[00:08]Синхронизируется с треком");FocusLyricsList.ItemsSource=focusDocument.Lines;FocusLyricsStatus.Text="Синхронный текст · демонстрация";FocusLyricsList.SelectedIndex=1;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-lyrics.png"));FocusLyrics_Click(this,new RoutedEventArgs());
             var appearance=new SettingsWindow(state,()=>{}){Owner=this};appearance.Show();
-            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.2-themes.png"));appearance.Tabs.SelectedIndex=1;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.2-folders.png"));appearance.Tabs.SelectedIndex=3;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.2-system.png"));appearance.Tabs.SelectedIndex=2;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.2-devices.png"));appearance.Close();
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.3-themes.png"));appearance.Tabs.SelectedIndex=1;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.3-folders.png"));appearance.Tabs.SelectedIndex=3;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.3-system.png"));appearance.Tabs.SelectedIndex=2;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(appearance,Path.Combine(dir,"SqMusic-4.3-devices.png"));appearance.Close();
             var audioDemo=new EqualizerWindow(Equalizer.UpgradeGains([4,3,2,0,-2,-1,1,3,4,3]),3,true,2,(_,_,_,_)=>{}){Owner=this};audioDemo.Show();
-            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(audioDemo,Path.Combine(dir,"SqMusic-4.2-audio.png"));audioDemo.Close();
-            Focus_Click(this,new RoutedEventArgs());state.LightTheme=true;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-light.png"));
-            var cards=new CollectionWindow("Альбомы",CollectionWindow.BuildItems(state.Tracks,false)){Owner=this};cards.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(cards,Path.Combine(dir,"SqMusic-4.2-albums.png"));cards.Close();var artists=new CollectionWindow("Исполнители",CollectionWindow.BuildItems(state.Tracks,true)){Owner=this};artists.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(artists,Path.Combine(dir,"SqMusic-4.2-artists.png"));artists.Close();
-            Mini_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-mini.png"));state.LightTheme=false;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.2-mini-dark.png"));
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(audioDemo,Path.Combine(dir,"SqMusic-4.3-audio.png"));audioDemo.Close();
+            Focus_Click(this,new RoutedEventArgs());state.LightTheme=true;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-light.png"));
+            var cards=new CollectionWindow("Альбомы",CollectionWindow.BuildItems(state.Tracks,false)){Owner=this};cards.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(cards,Path.Combine(dir,"SqMusic-4.3-albums.png"));cards.Close();var artists=new CollectionWindow("Исполнители",CollectionWindow.BuildItems(state.Tracks,true)){Owner=this};artists.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(artists,Path.Combine(dir,"SqMusic-4.3-artists.png"));artists.Close();
+            Mini_Click(this,new RoutedEventArgs());await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-mini.png"));state.LightTheme=false;ApplyTheme();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-4.3-mini-dark.png"));
             Close();
         }
         catch(Exception e){File.WriteAllText(Path.Combine(dir,"preview-error.txt"),e.ToString());Close();}
@@ -364,7 +369,7 @@ public partial class MainWindow : Window
     }
     private void ApplyTheme()
     {
-        ThemeService.Apply(state.Theme,current?.Artwork,state.AutoAccent,state.LightTheme,state.AccentStrength);
+        ThemeService.Apply(state.Theme,current?.Artwork,state.AutoAccent,state.LightTheme,state.AccentStrength,state.Economy?0:state.GlassAmount);
         MiniSpectrum.Mode=FocusSpectrum.Mode=state.SpectrumStyle;
         ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");
         UpdateRepeatButton();
@@ -374,11 +379,11 @@ public partial class MainWindow : Window
     {
         if(settingsWindow!=null){settingsWindow.Activate();return;}
         string oldDevice=state.DeviceName,oldWasapi=state.WasapiDeviceId;int oldLatency=state.AudioLatency;bool oldEngine=state.UseWasapi;double oldSpeed=state.Speed;
-        var dialog=new SettingsWindow(state,()=>OpenEq_Click(this,new RoutedEventArgs())){Owner=this};settingsWindow=dialog;
+        var dialog=new SettingsWindow(state,()=>OpenEq_Click(this,new RoutedEventArgs()),current?.Artwork){Owner=this};settingsWindow=dialog;
         bool accepted=dialog.ShowDialog()==true;settingsWindow=null;
         if(!accepted)return;
         if(state.Tracks.Any(t=>t.CleanDisplay!=state.CleanNames)&&(groupAlbum!=null||groupArtist!=null))All_Click(this,new RoutedEventArgs());
-        ApplyDensity();CancelPending();ApplyTheme();UpdateNowPlaying();UpdateQueue();ConfigureSystemMedia();ApplyHotkeys();ConfigureTray();scanTimer.Interval=TimeSpan.FromMinutes(state.ScanMinutes);UpdateSpectrumActivity();if(mini){Topmost=state.MiniTopmost;Opacity=state.MiniGlass ? .88 : 1;UpdateMiniPin();}if(outputControl!=null)outputControl.Balance=state.Balance;if(fadingControl!=null)fadingControl.Balance=state.Balance;Save();
+        ApplyDensity();CancelPending();ApplyTheme();UpdateNowPlaying();UpdateQueue();ConfigureSystemMedia();ApplyHotkeys();ConfigureTray();scanTimer.Interval=TimeSpan.FromMinutes(state.ScanMinutes);UpdateSpectrumActivity();if(mini){Topmost=state.MiniTopmost;Opacity=state.MiniGlass&&!state.Economy?Math.Clamp(state.MiniOpacity,80,100)/100d:1;UpdateMiniPin();}if(outputControl!=null)outputControl.Balance=state.Balance;if(fadingControl!=null)fadingControl.Balance=state.Balance;Save();
         if(state.AnalyzeBpm&&current!=null&&!state.Economy)_=AnalyzeTempo(current,false);
         if(state.Economy)
         {
@@ -442,7 +447,7 @@ public partial class MainWindow : Window
             if(state.AutoAccent)ApplyTheme();
             if(state.Animations&&previewDir==null)
             {
-                foreach(var image in new[]{HeroArt,FocusArt,BarArt})image.BeginAnimation(OpacityProperty,new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(220)));
+                foreach(var image in new[]{HeroArt,FocusArt,BarArt})image.BeginAnimation(OpacityProperty,new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(Math.Clamp(state.AnimationMs,100,320)+40)));
             }
         }
         lyricsWindow?.ShowTrack(current);if(focusLyrics)LoadFocusLyrics();
@@ -509,7 +514,7 @@ public partial class MainWindow : Window
         SleepButton.ToolTip="Таймер сна";SleepButton.Foreground=(Brush)FindResource("Ink");
     }
     private void ResetViews()
-    {changingPlaylists=true;PlaylistList.SelectedItem=null;changingPlaylists=false;homeView=false;historyView=false;smartView=null;waveTracks=null;recommendationTitle=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;libraryFilter=new();if(state.Animations&&!state.Economy&&previewDir==null)MainSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(.78,1,TimeSpan.FromMilliseconds(140)));}
+    {changingPlaylists=true;PlaylistList.SelectedItem=null;changingPlaylists=false;homeView=false;historyView=false;smartView=null;waveTracks=null;recommendationTitle=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;libraryFilter=new();if(state.Animations&&!state.Economy&&previewDir==null)MainSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(.78,1,TimeSpan.FromMilliseconds(Math.Max(80,Math.Clamp(state.AnimationMs,100,320)-40))));}
     private void Home_Click(object s,RoutedEventArgs e){ResetViews();homeView=true;SectionTitle.Text="Главная";Refresh();}
     private void Artists_Click(object s,RoutedEventArgs e)=>OpenCollection(true);
     private void Albums_Click(object s,RoutedEventArgs e)=>OpenCollection(false);
@@ -555,15 +560,25 @@ public partial class MainWindow : Window
     private void Focus_Click(object s,RoutedEventArgs e)
     {
         focusMode=!focusMode;FocusPanel.Visibility=focusMode?Visibility.Visible:Visibility.Collapsed;SearchHost.Visibility=focusMode?Visibility.Hidden:Visibility.Visible;
-        if(!focusMode&&fullFocus){fullFocus=false;WindowState=beforeFocus;}
-        if(focusMode&&state.Animations)FocusPanel.BeginAnimation(OpacityProperty,new DoubleAnimation(.2,1,TimeSpan.FromMilliseconds(180)));
+        if(!focusMode&&fullFocus)ExitCinema();
+        if(focusMode&&state.Animations&&!state.Economy)FocusPanel.BeginAnimation(OpacityProperty,new DoubleAnimation(.2,1,TimeSpan.FromMilliseconds(Math.Clamp(state.AnimationMs,100,320))));
         UpdateSpectrumActivity();
     }
     private void FullFocus_Click(object s,RoutedEventArgs e)
     {
         if(mini)return;
-        if(fullFocus){fullFocus=false;WindowState=beforeFocus;if(focusMode)Focus_Click(s,e);}
-        else{beforeFocus=WindowState;fullFocus=true;WindowState=WindowState.Maximized;if(!focusMode)Focus_Click(s,e);}
+        if(fullFocus){if(focusMode)Focus_Click(s,e);else ExitCinema();}
+        else
+        {
+            beforeFocus=WindowState;if(!focusMode)Focus_Click(s,e);fullFocus=true;
+            MainHeader.Visibility=Visibility.Collapsed;ChromeRow.Height=new GridLength(0);RootLayout.Margin=new Thickness(14,12,14,12);
+            System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight=0;FullFocusButton.Content="Выйти из киноэкрана";WindowState=WindowState.Maximized;
+        }
+    }
+    private void ExitCinema()
+    {
+        fullFocus=false;MainHeader.Visibility=Visibility.Visible;ChromeRow.Height=new GridLength(62);RootLayout.Margin=new Thickness(14,0,14,12);
+        System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight=62;FullFocusButton.Content="Киноэкран";WindowState=beforeFocus;
     }
     private void Visualizer_Click(object s,RoutedEventArgs e)
     {
@@ -1223,10 +1238,11 @@ public partial class MainWindow : Window
     {
         if(!mini)
         {
+            if(fullFocus)FullFocus_Click(s,e);
             oldWindowState=WindowState;var bounds=WindowState==WindowState.Maximized?RestoreBounds:new Rect(Left,Top,ActualWidth,ActualHeight);
             oldWidth=bounds.Width;oldHeight=bounds.Height;oldLeft=bounds.Left;oldTop=bounds.Top;WindowState=WindowState.Normal;
             mini=true;MainHeader.Visibility=Workspace.Visibility=MainPlayerBar.Visibility=Visibility.Collapsed;MiniPanel.Visibility=Visibility.Visible;
-            MinWidth=420;MinHeight=180;Width=450;Height=190;Opacity=state.MiniGlass ? .88 : 1;Topmost=state.MiniTopmost;
+            MinWidth=420;MinHeight=180;Width=450;Height=190;Opacity=state.MiniGlass&&!state.Economy?Math.Clamp(state.MiniOpacity,80,100)/100d:1;Topmost=state.MiniTopmost;
             var area=WindowBounds.WorkArea(this);Left=Math.Clamp(double.IsFinite(oldLeft)?oldLeft:area.Left,area.Left,Math.Max(area.Left,area.Right-Width));Top=Math.Clamp(double.IsFinite(oldTop)?oldTop:area.Top,area.Top,Math.Max(area.Top,area.Bottom-Height));
             UpdateMiniPin();UpdateMiniFavorite();
         }

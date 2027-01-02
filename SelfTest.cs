@@ -211,6 +211,9 @@ internal static class SelfTest
         Check(secondary.MaxPosition.X==40&&secondary.MaxPosition.Y==0&&secondary.MaxSize.X==1880&&secondary.MaxSize.Y==1040,"Maximized bounds respect secondary monitor and taskbar");
         var small=WindowBounds.Fit(new System.Windows.Rect(200,20,1220,760),new System.Windows.Rect(0,0,800,540),880,540);
         Check(small.Width==800&&small.Height==540&&small.Left==0&&small.Top==0,"Work area fits screens smaller than default minimum");
+        Check(ThemeService.Names.Length==9&&ThemeService.Names.Select(ThemeService.Preset).Distinct().Count()==9,"Nine distinct themes");
+        Check(ThemeService.GlassOpacity(0)==1&&Math.Abs(ThemeService.GlassOpacity(100)-.8)<.001&&ThemeService.GlassOpacity(-1)==1,"Glass opacity is bounded");
+        var defaults=new LibraryState();Check(defaults.GlassAmount==35&&defaults.MiniOpacity==88&&defaults.AnimationMs==180,"Appearance defaults");
         var warm=System.Windows.Media.Color.FromRgb(170,70,20);var neutral=ThemeService.SurfaceSeed(warm,0);var vivid=ThemeService.SurfaceSeed(warm,2);
         Check(neutral.R-neutral.B<vivid.R-vivid.B,"Neutral background reduces warm artwork tint");
         Check(ThemeService.Contrast(ThemeService.Accent(warm),ThemeService.AccentInk(ThemeService.Accent(warm)))>=4.5,"Accent label has sufficient contrast");

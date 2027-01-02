@@ -4,9 +4,13 @@ using System.Windows.Media.Imaging;
 namespace SqMusic;
 public static class ThemeService
 {
-    public static readonly string[] Names=["Аметист","Океан","Янтарь","Графит","Розовый кварц"];
+    public static readonly string[] Names=["Аметист","Океан","Янтарь","Графит","Розовый кварц","Мята","Лёд","Закат","Обсидиан"];
     public static Color Preset(string? theme)=>theme switch
     {
+        "Мята"=>Color.FromRgb(58,175,144),
+        "Лёд"=>Color.FromRgb(103,173,228),
+        "Закат"=>Color.FromRgb(220,108,88),
+        "Обсидиан"=>Color.FromRgb(151,144,167),
         "Океан"=>Color.FromRgb(66,153,187),
         "Янтарь"=>Color.FromRgb(212,139,65),
         "Графит"=>Color.FromRgb(120,130,148),
@@ -47,22 +51,27 @@ public static class ThemeService
     internal static double Contrast(Color a,Color b){double x=Luminance(a),y=Luminance(b);return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
     internal static Color AccentInk(Color accent)=>Contrast(accent,Colors.White)>Contrast(accent,Color.FromRgb(18,16,24))?Colors.White:Color.FromRgb(18,16,24);
     internal static Color SurfaceSeed(Color seed,int strength)=>Blend(Color.FromRgb(113,111,135),seed,strength switch{0=>.12,2=>.72,_=>.34});
-    public static void Apply(string? theme,BitmapSource? artwork,bool auto,bool light=false,int strength=1)
+    internal static double GlassOpacity(int amount)=>1-.20*Math.Clamp(amount,0,100)/100d;
+    private static Color Alpha(Color c,double a)=>Color.FromArgb((byte)Math.Round(255*a),c.R,c.G,c.B);
+    public static void Apply(string? theme,BitmapSource? artwork,bool auto,bool light=false,int strength=1,int glass=35,ResourceDictionary? target=null)
     {
         var seed=Preset(theme);if(auto)seed=ArtworkColor(artwork,seed);
         var accent=light?Blend(seed,Colors.Black,.27):Accent(seed);var baseColor=light?Color.FromRgb(243,245,248):Color.FromRgb(12,13,16);
         var surfaceSeed=SurfaceSeed(seed,strength);double wash=strength==2?1:strength==0 ? .48 : .68;var surface=Blend(baseColor,light?Colors.White:Color.FromRgb(33,35,42),light ? .70 : .28);
-        var resources=Application.Current.Resources;
+        var resources=target??Application.Current.Resources;
+        double opacity=GlassOpacity(glass);
+        LinearGradientBrush Glass(Color a,Color b,double angle)=>new(Alpha(a,Math.Min(1,opacity+.06)),Alpha(b,opacity),angle);
         void Brush(string key,Color c)=>resources[key]=new SolidColorBrush(c);
         Brush("Ink",light?Color.FromRgb(27,29,39):Color.FromRgb(245,244,252));Brush("Muted",light?Color.FromRgb(84,86,101):Color.FromRgb(162,160,178));
         Brush("Accent",accent);Brush("AccentText",AccentInk(accent));Brush("Base",baseColor);Brush("Panel",surface);
         Brush("Raised",Blend(surface,surfaceSeed,.13*wash));Brush("Input",Blend(surface,surfaceSeed,.14*wash));Brush("Edge",Blend(surface,light?Colors.Black:Colors.White,.10));Brush("Selection",Blend(surface,seed,light ? .16 : .23));Brush("Hover",Blend(surface,surfaceSeed,.17*wash));Brush("Cover",Blend(baseColor,surfaceSeed,(light ? .15:.39)*wash));
         resources["Ambient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),baseColor,115);
         resources["FeatureGradient"]=new LinearGradientBrush(Blend(surface,seed,(light ? .12:.30)*wash),Blend(surface,surfaceSeed,.12*wash),8);
-        resources["PanelGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,.12*wash),surface,105);
-        resources["PlayerGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,.20*wash),surface,8);
+        resources["SurfaceGlass"]=Glass(Blend(surface,surfaceSeed,.08*wash),surface,115);
+        resources["PanelGradient"]=Glass(Blend(surface,surfaceSeed,.18*wash),surface,105);
+        resources["PlayerGradient"]=Glass(Blend(surface,surfaceSeed,.20*wash),surface,8);
         resources["GlassEdge"]=new LinearGradientBrush(Blend(surface,light?Colors.Black:Colors.White,light ? .16 : .22),Blend(surface,surfaceSeed,.07),105);
-        resources["FocusGradient"]=new LinearGradientBrush(Blend(surface,surfaceSeed,(light ? .12:.25)*wash),surface,25);
+        resources["FocusGradient"]=Glass(Blend(surface,surfaceSeed,(light ? .12:.25)*wash),surface,25);
         resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .29:.65)*wash),Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),45);
     }
 }

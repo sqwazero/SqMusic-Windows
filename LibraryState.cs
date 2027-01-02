@@ -100,6 +100,9 @@ public sealed class LibraryState
     public float Balance {get;set;}
     public bool AnalyzeBpm {get;set;}
     public bool MiniGlass {get;set;}
+    public int GlassAmount {get;set;}=35;
+    public int MiniOpacity {get;set;}=88;
+    public int AnimationMs {get;set;}=180;
     public bool CompactList {get;set;}=true;
     public bool CleanNames {get;set;}=true;
     public bool WaveOnHome {get;set;}
