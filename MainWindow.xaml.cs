@@ -256,7 +256,7 @@ public partial class MainWindow : Window
         HeroBox.Height=Math.Clamp(Math.Min(right-36,ActualHeight-425),160,364);
         MainPlayerBar.Padding=new Thickness(16,ActualHeight>825?18:8,16,ActualHeight>825?18:8);
         PlayButton.Height=PlayButton.Width=ActualHeight>825?58:46;
-        Sidebar.FontSize=ActualWidth>1450?16:14;
+        foreach(var item in new[]{HomeNav,AllNav,FavNav,ArtistNav,AlbumNav,HistoryNav,WaveNav,SmartNav})item.FontSize=ActualWidth>1450?16:14;
         bool shortWindow=ActualHeight<650;
         FocusTitle.FontSize=shortWindow?28:36;FocusTitle.MaxHeight=shortWindow?72:94;
         FocusSpectrum.Height=shortWindow?60:83;FocusLyricsList.Height=shortWindow?82:108;
