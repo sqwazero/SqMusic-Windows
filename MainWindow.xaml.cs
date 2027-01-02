@@ -184,7 +184,7 @@ public partial class MainWindow : Window
             Seek.Maximum=240;Seek.Value=84;Elapsed.Text="1:24";Duration.Text="4:00";timer.Stop();
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             Capture(Path.Combine(dir,"SqMusic-5.0-main.png"));
-            Width=1672;Height=941;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-5.0-wide.png"));
+            await CaptureLayout(Path.Combine(dir,"SqMusic-5.0-wide.png"),1672,941);
             Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             var stress=Enumerable.Range(0,10000).Select(i=>new Track{Title="Трек "+i,Path="demo-"+i+".mp3"}).ToList();
             TrackList.ItemsSource=stress;TrackList.ScrollIntoView(stress[8000]);
@@ -200,7 +200,7 @@ public partial class MainWindow : Window
             loopA=24;loopB=48;UpdateRepeatButton();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-5.0-loop.png"));ClearSegment();
             state.CompactList=false;ApplyDensity();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-5.0-comfortable.png"));state.CompactList=true;ApplyDensity();
             state.CleanNames=false;Refresh();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-5.0-raw-tags.png"));state.CleanNames=true;Refresh();
-            Width=1280;Height=690;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);Capture(Path.Combine(dir,"SqMusic-5.0-desktop-720.png"));Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            await CaptureLayout(Path.Combine(dir,"SqMusic-5.0-desktop-720.png"),1280,690);Width=1220;Height=760;await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             try{using var probe=new SystemMedia(new WindowInteropHelper(this).Handle,Dispatcher,(_,_)=>{});probe.Update(current,true,true,true,false);probe.Timeline(84,240,true);await Task.Delay(150);File.WriteAllText(Path.Combine(dir,"system-media-probe.txt"),"SMTC interop initialized on Windows runner.");}catch(Exception ex){File.WriteAllText(Path.Combine(dir,"system-media-probe.txt"),"SMTC unavailable in runner session: "+ex.Message);}
             var visualDemo=new VisualizerWindow(()=>{},()=>{},()=>{},false){Owner=this};visualDemo.Show();visualDemo.Update(current,true,true);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-5.0-ring.png"));visualDemo.SelectMode(1);visualDemo.Frame(example,false,(Brush)FindResource("Accent"));await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(visualDemo,Path.Combine(dir,"SqMusic-5.0-mirror.png"));visualDemo.Close();
             current.Genre="Инди";current.Year=2026;current.TrackNumber=1;var editDemo=new TrackEditWindow(current,false){Owner=this};editDemo.Show();await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);CaptureWindow(editDemo,Path.Combine(dir,"SqMusic-5.0-tags.png"));editDemo.Close();
@@ -241,23 +241,31 @@ public partial class MainWindow : Window
         }
         catch(Exception e){File.WriteAllText(Path.Combine(dir,"preview-error.txt"),e.ToString());Close();}
     }
-    private void UpdateResponsiveLayout()
+    private void UpdateResponsiveLayout(double? layoutWidth=null,double? layoutHeight=null)
     {
         if(!ready)return;
-        bool show=!rightHidden&&ActualWidth>=1030&&ActualHeight>=650;
+        double width=layoutWidth??ActualWidth,height=layoutHeight??ActualHeight;
+        bool wide=width>=1450&&height>=800;
+        Resources["RowFont"]=wide?17d:14d;Resources["RowSubFont"]=wide?15d:12d;
+        Resources["TrackCover"]=state.CompactList?(wide?50d:40d):(wide?58d:50d);
+        BrandLabel.FontSize=wide?26:21;NowPlaying.FontSize=wide?19:14;BarArtist.FontSize=wide?15:12;
+        HeroTitle.FontSize=wide?23:18;HeroArtist.FontSize=wide?16:13;
+        ListCaption.FontSize=wide?26:20;CountText.FontSize=wide?18:14;
+        SearchBox.FontSize=SearchHint.FontSize=wide?16:13;
+        bool show=!rightHidden&&width>=1030&&height>=650;
         var previous=RightPanel.Visibility;
         RightPanel.Visibility=show?(focusMode?Visibility.Hidden:Visibility.Visible):Visibility.Collapsed;
-        double left=Math.Clamp(ActualWidth*.16,175,275),right=Math.Clamp(ActualWidth*.234,247,400);
+        double left=Math.Clamp(width*.16,175,275),right=Math.Clamp(width*.234,247,400);
         BrandWidth.Width=LeftColumn.Width=new GridLength(left);RailTint.Width=left+2;
         RightColumn.Width=new GridLength(show?right:0);
-        Banner.Height=Math.Clamp(Math.Min(ActualHeight*.234,(ActualWidth-left-(show?right:0)-40)*.238),118,244);
-        Banner.Padding=new Thickness(ActualWidth<1100?16:30,4,12,4);
+        Banner.Height=Math.Clamp(Math.Min(height*.234,(width-left-(show?right:0)-40)*.238),118,244);
+        Banner.Padding=new Thickness(width<1100?16:30,4,12,4);
         SectionTitle.FontSize=Math.Clamp(Banner.Height*.218,25,48);
-        HeroBox.Height=Math.Clamp(Math.Min(right-36,ActualHeight-425),160,364);
-        MainPlayerBar.Padding=new Thickness(16,ActualHeight>825?18:8,16,ActualHeight>825?18:8);
-        PlayButton.Height=PlayButton.Width=ActualHeight>825?58:46;
-        foreach(var item in new[]{HomeNav,AllNav,FavNav,ArtistNav,AlbumNav,HistoryNav,WaveNav,SmartNav})item.FontSize=ActualWidth>1450?16:14;
-        bool shortWindow=ActualHeight<650;
+        HeroBox.Height=Math.Clamp(Math.Min(right-36,height-425),160,364);
+        MainPlayerBar.Padding=new Thickness(16,height>825?18:8,16,height>825?18:8);
+        PlayButton.Height=PlayButton.Width=height>825?58:46;
+        foreach(var item in new[]{HomeNav,AllNav,FavNav,ArtistNav,AlbumNav,HistoryNav,WaveNav,SmartNav})item.FontSize=width>1450?16:14;
+        bool shortWindow=height<650;
         FocusTitle.FontSize=shortWindow?28:36;FocusTitle.MaxHeight=shortWindow?72:94;
         FocusSpectrum.Height=shortWindow?60:83;FocusLyricsList.Height=shortWindow?82:108;
         if(previous!=RightPanel.Visibility)UpdateSpectrumActivity();
@@ -277,6 +285,25 @@ public partial class MainWindow : Window
     {
         if(e.Key==Key.Enter){CreatePlaylist_Click(s,e);e.Handled=true;}
         else if(e.Key==Key.Escape){PlaylistName.Clear();PlaylistName.Visibility=Visibility.Collapsed;e.Handled=true;}
+    }
+    private async Task CaptureLayout(string path,int width,int height)
+    {
+        // Render at the requested logical size even on a small Windows runner.
+        var frame=new Grid{Width=width,Height=height,Background=Background};
+        var host=new Viewbox{Stretch=Stretch.Uniform,Child=frame};
+        Content=null;frame.Children.Add(RootLayout);Content=host;
+        try
+        {
+            UpdateResponsiveLayout(width,height);
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);UpdateLayout();
+            var target=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+            target.Render(frame);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));
+            using var stream=File.Create(path);encoder.Save(stream);
+        }
+        finally
+        {
+            frame.Children.Remove(RootLayout);Content=RootLayout;UpdateResponsiveLayout();UpdateLayout();
+        }
     }
     private void Capture(string path)
     {
@@ -463,7 +490,7 @@ public partial class MainWindow : Window
         MiniSpectrum.Mode=FocusSpectrum.Mode=state.SpectrumStyle;
         ShuffleButton.Foreground=shuffle?(Brush)FindResource("Accent"):(Brush)FindResource("Ink");
         UpdateRepeatButton();
-        if(ready)UpdateNavColors();
+        if(ready){UpdateNavColors();FilterButton.Foreground=(Brush)FindResource(libraryFilter.Active?"Accent":"Ink");UpdateMiniFavorite();}
     }
     private async void Appearance_Click(object s,RoutedEventArgs e)
     {
@@ -645,7 +672,7 @@ public partial class MainWindow : Window
         var menu=TrackList.ContextMenu;menu.PlacementTarget=button;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;e.Handled=true;
     }
     private void ResetViews()
-    {previousPages.Push(Page());nextPages.Clear();changingPlaylists=true;PlaylistList.SelectedItem=null;changingPlaylists=false;homeView=false;historyView=false;smartView=null;waveTracks=null;recommendationTitle=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;libraryFilter=new();if(state.Animations&&!state.Economy&&previewDir==null)MainSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(.78,1,TimeSpan.FromMilliseconds(Math.Max(80,Math.Clamp(state.AnimationMs,100,320)-40))));}
+    {if(previousPages.Count>=64){var recent=previousPages.Take(48).Reverse().ToArray();previousPages.Clear();foreach(var page in recent)previousPages.Push(page);}previousPages.Push(Page());nextPages.Clear();changingPlaylists=true;PlaylistList.SelectedItem=null;changingPlaylists=false;homeView=false;historyView=false;smartView=null;waveTracks=null;recommendationTitle=null;groupArtist=null;groupAlbum=null;activePlaylist=null;favoritesOnly=false;libraryFilter=new();if(state.Animations&&!state.Economy&&previewDir==null)MainSurface.BeginAnimation(OpacityProperty,new DoubleAnimation(.78,1,TimeSpan.FromMilliseconds(Math.Max(80,Math.Clamp(state.AnimationMs,100,320)-40))));}
     private void Home_Click(object s,RoutedEventArgs e){ResetViews();homeView=true;SectionTitle.Text="Главная";Refresh();}
     private void Artists_Click(object s,RoutedEventArgs e)=>OpenCollection(true);
     private void Albums_Click(object s,RoutedEventArgs e)=>OpenCollection(false);
@@ -1071,7 +1098,7 @@ public partial class MainWindow : Window
     private void ApplyDensity()
     {
         var res=Application.Current.Resources;bool compact=state.CompactList;
-        res["TrackCover"]=compact?40d:50d;res["TrackPadding"]=new Thickness(7,compact?3:5,7,compact?3:5);
+        Resources["TrackCover"]=compact?(ActualWidth>=1450?50d:40d):(ActualWidth>=1450?58d:50d);res["TrackPadding"]=new Thickness(7,compact?3:5,7,compact?3:5);
         res["SpotlightCover"]=compact?84d:112d;res["SpotlightFont"]=compact?22d:25d;
         res["SpotlightPadding"]=new Thickness(14,compact?8:12,14,compact?8:12);
         DensityButton.Foreground=(Brush)FindResource(compact?"Accent":"Ink");
