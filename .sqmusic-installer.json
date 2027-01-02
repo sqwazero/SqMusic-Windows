@@ -1,0 +1,80 @@
+﻿{
+  "chunks": [
+    {
+      "sha": "90f973c5d82423ec32ef5cfca4e5c887e8109a7d",
+      "length": 4194304
+    },
+    {
+      "sha": "67b22e3d01ca8648389bb41f15994006dc1f51f1",
+      "length": 4194304
+    },
+    {
+      "sha": "1f82bcca97016541c58da26905808a98c2d27e38",
+      "length": 4194304
+    },
+    {
+      "sha": "b3c674d2ddee954a54aea10d95d1d9364cc59052",
+      "length": 4194304
+    },
+    {
+      "sha": "6457cc6194e5ac2f425349355d9a872e82935648",
+      "length": 4194304
+    },
+    {
+      "sha": "12e6c0d57f8ea2f20f5a65e5bbb67aa286331105",
+      "length": 4194304
+    },
+    {
+      "sha": "0e343c025ed98032b71207751499962a5e1c9c0f",
+      "length": 4194304
+    },
+    {
+      "sha": "c7e85c0f91c1495730d9773fd9f914f0e054f7e2",
+      "length": 4194304
+    },
+    {
+      "sha": "bc35862952ea0788b55ae26107c0fa11136347f2",
+      "length": 4194304
+    },
+    {
+      "sha": "3ecb967693d2402c88bac8774485a841f4a3d114",
+      "length": 4194304
+    },
+    {
+      "sha": "2009891cbe7e12716c42b2c651010e05305ccb2d",
+      "length": 4194304
+    },
+    {
+      "sha": "49d5c4dba8f8450d55e9b80cc8af6879217bcd6c",
+      "length": 4194304
+    },
+    {
+      "sha": "feabe17aadd98d7b46b746bde92d538042056f0b",
+      "length": 4194304
+    },
+    {
+      "sha": "d8da45d3d8a2dcb4ac77c0e1307072bce187d323",
+      "length": 4194304
+    },
+    {
+      "sha": "eed5a4bafe4522cc43d75dbb2de801e2a885aec2",
+      "length": 4194304
+    },
+    {
+      "sha": "21972775c381c31c968ad6bc87d286a0c2b081ac",
+      "length": 4194304
+    },
+    {
+      "sha": "eff2611f378956af0cc1fe8ddcd80afb6a7efea4",
+      "length": 4194304
+    },
+    {
+      "sha": "b061ea87a3d33335f89f10f311cd4669cfde80a1",
+      "length": 3840522
+    }
+  ],
+  "skipped": false,
+  "length": 75143690,
+  "name": "SqMusic-Setup-4.2.0.exe",
+  "sha256": "E3BFBC47FA84F2ACE4CDBC6951508C9039C04DC9483A9BDC26387285096A970A"
+}
