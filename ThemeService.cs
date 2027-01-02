@@ -7,6 +7,8 @@ public static class ThemeService
     public static readonly string[] Names=["Персик","Аметист","Океан","Янтарь","Графит","Розовый кварц","Мята","Лёд","Закат","Обсидиан"];
     public static Color Preset(string? theme)=>theme switch
     {
+        {Length:7} hex when hex[0]=='#' && uint.TryParse(hex.AsSpan(1),System.Globalization.NumberStyles.AllowHexSpecifier,System.Globalization.CultureInfo.InvariantCulture,out var rgb)
+            =>Color.FromRgb((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb),
         "Персик"=>Color.FromRgb(255,131,92),
         "Мята"=>Color.FromRgb(58,175,144),
         "Лёд"=>Color.FromRgb(103,173,228),

@@ -240,6 +240,8 @@ internal static class SelfTest
         Check(secondary.MaxPosition.X==40&&secondary.MaxPosition.Y==0&&secondary.MaxSize.X==1880&&secondary.MaxSize.Y==1040,"Maximized bounds respect secondary monitor and taskbar");
         var small=WindowBounds.Fit(new System.Windows.Rect(200,20,1220,760),new System.Windows.Rect(0,0,800,540),880,540);
         Check(small.Width==800&&small.Height==540&&small.Left==0&&small.Top==0,"Work area fits screens smaller than default minimum");
+        Check(ThemeService.Preset("#0cA2ff")==System.Windows.Media.Color.FromRgb(12,162,255),"Custom RGB palette");
+        Check(ThemeService.Preset("#xyz123")==ThemeService.Preset("Аметист"),"Invalid palette fallback");
         Check(ThemeService.Names.Length==10&&ThemeService.Names.Select(ThemeService.Preset).Distinct().Count()==10,"Ten distinct themes");
         Check(ThemeService.GlassOpacity(0)==1&&Math.Abs(ThemeService.GlassOpacity(100)-.8)<.001&&ThemeService.GlassOpacity(-1)==1,"Glass opacity is bounded");
         var defaults=new LibraryState();Check(defaults.GlassAmount==35&&defaults.MiniOpacity==88&&defaults.AnimationMs==180,"Appearance defaults");

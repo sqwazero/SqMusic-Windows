@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>SqMusic</AssemblyName>
     <RootNamespace>SqMusic</RootNamespace>
-    <Version>5.1.0</Version>
+    <Version>5.2.0</Version>
     <ApplicationIcon>Assets/SqMusic.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><Using Remove="System.Windows.Forms"/><Using Remove="System.Drawing"/></ItemGroup>

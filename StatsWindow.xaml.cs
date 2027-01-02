@@ -11,6 +11,7 @@ public partial class StatsWindow:Window
     {
         DateTime end=DateTime.Today,start=days==365?new DateTime(end.Year,1,1):end.AddDays(1-days);bool months=days==365;
         var data=report(start,end,months);RangeText.Text=$"{start:dd.MM.yyyy} — {end:dd.MM.yyyy}";TotalText.Text=Time(data.Seconds);
+        AverageText.Text="В среднем за день · "+Time(data.Seconds/((end-start).Days+1));
         double max=Math.Max(1,data.Periods.Select(x=>x.Seconds).DefaultIfEmpty().Max());
         Bars.ItemsSource=data.Periods.Select((x,i)=>new Bar(months?x.Name[^2..]:days==30&&i%5!=0?"":x.Name[^2..],Math.Max(1,100*x.Seconds/max),x.Name+" · "+Time(x.Seconds))).ToList();
         Tracks.ItemsSource=data.Tracks.Select(x=>new Row(x.Name,Time(x.Seconds)));Artists.ItemsSource=data.Artists.Select(x=>new Row(x.Name,Time(x.Seconds)));Empty.Visibility=data.Seconds<=0?Visibility.Visible:Visibility.Collapsed;

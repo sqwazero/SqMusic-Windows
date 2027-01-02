@@ -20,6 +20,7 @@ public partial class SettingsWindow:Window
     {
         this.state=state;this.openEq=openEq;this.artwork=artwork;InitializeComponent();
         var themes=ThemeService.Names.Select(n=>new ThemeItem(n,new SolidColorBrush(ThemeService.Accent(ThemeService.Preset(n))))).ToList();
+        if(state.Theme?.StartsWith("#")==true)themes.Insert(0,new ThemeItem(state.Theme,new SolidColorBrush(ThemeService.Preset(state.Theme))));
         Themes.ItemsSource=themes;Themes.SelectedItem=themes.FirstOrDefault(x=>x.Name==state.Theme)??themes[0];
         CompactList.IsChecked=state.CompactList;CleanNames.IsChecked=state.CleanNames;Light.IsChecked=state.LightTheme;Auto.IsChecked=state.AutoAccent;AccentStrength.SelectedIndex=Math.Clamp(state.AccentStrength,0,2);Animations.IsChecked=state.Animations;Spectrum.IsChecked=state.Visualizer;
         VisualStyle.SelectedIndex=state.SpectrumStyle switch{"Линия"=>1,"Точки"=>2,_=>0};
@@ -30,6 +31,17 @@ public partial class SettingsWindow:Window
         Latency.SelectedIndex=state.AudioLatency switch{80=>0,300=>2,_=>1};Gapless.IsChecked=state.Gapless;
         Tray.IsChecked=state.TrayOnClose;Keys.IsChecked=state.GlobalKeys;MediaKeys.IsChecked=state.MediaKeys;Economy.IsChecked=state.Economy;
         Glass.Value=Math.Clamp(state.GlassAmount,0,100);MiniOpacity.Value=Math.Clamp(state.MiniOpacity,80,100);AnimDuration.Value=Math.Clamp(state.AnimationMs,100,320);appearanceReady=true;PreviewAppearance();
+    }
+    private void PickColor_Click(object sender,RoutedEventArgs e)
+    {
+        var seed=ThemeService.Preset((Themes.SelectedItem as ThemeItem)?.Name);
+        using var picker=new System.Windows.Forms.ColorDialog{FullOpen=true,Color=System.Drawing.Color.FromArgb(seed.R,seed.G,seed.B)};
+        if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+        var c=picker.Color;
+        var custom=new ThemeItem($"#{c.R:X2}{c.G:X2}{c.B:X2}",new SolidColorBrush(Color.FromRgb(c.R,c.G,c.B)));
+        Auto.IsChecked=false;
+        Themes.ItemsSource=new[]{custom}.Concat(Themes.Items.OfType<ThemeItem>().Where(t=>!t.Name.StartsWith("#"))).ToList();
+        Themes.SelectedItem=custom;
     }
     private void PreviewChanged(object s,RoutedEventArgs e){if(appearanceReady)PreviewAppearance();}
     private void PreviewAppearance()
