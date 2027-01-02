@@ -29,16 +29,17 @@ internal static class Recommendations
             if(t.LastPlayed>time.AddHours(-2))weight*=.35;
             return(Track:t,Artist:artist,Key:-Math.Log(Math.Max(1e-10,random.NextDouble()))/weight);
         }).OrderBy(x=>x.Key).ToList();
-        var result=new List<Track>();string previous="";
+        var result=new List<Track>();string previous="", penultimate="";
         while(result.Count<limit&&ranked.Count>0)
         {
             int pick=0;
-            if(previous.Length>0&&ranked[0].Artist==previous)
+            if(previous.Length>0&&(ranked[0].Artist==previous||ranked[0].Artist==penultimate))
             {
-                int next=ranked.FindIndex(x=>x.Artist!=previous);
+                int next=ranked.FindIndex(x=>x.Artist!=previous&&x.Artist!=penultimate);
+                if(next<0)next=ranked.FindIndex(x=>x.Artist!=previous);
                 if(next>=0)pick=next;
             }
-            var item=ranked[pick];ranked.RemoveAt(pick);result.Add(item.Track);previous=item.Artist;
+            var item=ranked[pick];ranked.RemoveAt(pick);result.Add(item.Track);penultimate=previous;previous=item.Artist;
         }
         return result;
     }

@@ -150,6 +150,10 @@ internal static class SelfTest
         var moodMatch=new Track{Title="B",Artist="B",Genre="рок",Length=200};
         var lengthOnly=new Track{Title="C",Artist="C",Genre="Поп",Length=180};
         Check(Recommendations.Similar([moodSeed,moodMatch,lengthOnly],moodSeed).SequenceEqual(new[]{moodMatch}),"Similar tracks use genre, not duration alone");
+        Check(DisplayMetadata.Clean("Песня (Live) [https://www.muzmo.ru/]")=="Песня (Live)","Clean download links without stripping versions");
+        Check(DisplayMetadata.Clean("Song - muzofond.fm")=="Song"&&DisplayMetadata.Clean("Song - mymuzmo.ru")=="Song - mymuzmo.ru","Strip only exact labels");
+        var mixArtists=Recommendations.Wave(Enumerable.Range(0,18).Select(i=>new Track{Artist="Artist"+(i%3)}),18,new Random(7),now);
+        Check(mixArtists.Take(15).Select((t,i)=>mixArtists.Skip(i).Take(3).Select(a=>a.Artist).Distinct().Count()).All(n=>n==3),"Wave spaces three artists");
         var variety=Recommendations.Wave(Enumerable.Range(0,12).Select(i=>new Track{Artist=i<6?"A":"B",Favorite=i<6}),12,new Random(3),now);
         Check(variety.Take(10).Zip(variety.Skip(1).Take(9)).All(x=>x.First.Artist!=x.Second.Artist),"Wave diversifies adjacent artists while alternatives remain");
         var watch=System.Diagnostics.Stopwatch.StartNew();

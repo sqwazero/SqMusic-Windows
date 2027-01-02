@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 namespace SqMusic;
-public sealed record CollectionItem(string Key,string Name,string Detail,BitmapSource? Artwork);
+public sealed record CollectionItem(string Key,string Name,string Detail,BitmapSource? Artwork) { public double Radius {get;init;}=12; }
 public partial class CollectionWindow:Window
 {
     private readonly List<CollectionItem> items;
@@ -21,7 +21,9 @@ public partial class CollectionWindow:Window
             .Select(g=>{
                 var first=g.First();string name=byArtist?first.ArtistLabel:first.AlbumLabel=="—"?"Без альбома":first.AlbumLabel;
                 string detail=byArtist?$"{g.Count()} треков":$"{first.ArtistLabel} · {g.Count()} треков";
-                return new CollectionItem(g.Key,name,detail,g.FirstOrDefault(t=>t.Artwork!=null)?.Artwork);
+                int minutes=(int)(g.Sum(t=>Math.Max(0,t.Length))/60);
+                if(minutes>0)detail+=$" · {minutes} мин";
+                return new CollectionItem(g.Key,name,detail,g.FirstOrDefault(t=>t.Artwork!=null)?.Artwork){Radius=byArtist?71:12};
             }).OrderBy(i=>i.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(i=>i.Detail).ToList();
     }
     private void Refresh()
