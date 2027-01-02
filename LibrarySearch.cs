@@ -37,7 +37,6 @@ internal static class LibrarySearch
     }).Distinct().ToArray();
     private static bool Matches(Track t,Term[] terms)
     {
-        string? all=null;
         foreach(var term in terms)
         {
             string value=term.Field switch
@@ -45,7 +44,7 @@ internal static class LibrarySearch
                 "artist"=>Normalize(t.Artist),"title"=>Normalize(t.Title),"album"=>Normalize(t.Album),
                 "genre"=>Normalize(t.Genre),"year"=>t.Year>0?t.Year.ToString():"",
                 "format"=>Normalize(t.SourceLabel),"file"=>Normalize(Path.GetFileNameWithoutExtension(t.Path)),
-                _=>all??=Normalize(t.Title+" "+t.Artist+" "+t.Album+" "+t.Genre+" "+(t.Year>0?t.Year.ToString():"")+" "+Path.GetFileNameWithoutExtension(t.Path)+" "+t.SourceLabel)
+                _=>t.SearchText()
             };
             if(term.Field is "year" or "format"){if(value!=term.Value)return false;}
             else if(!value.Contains(term.Value,StringComparison.Ordinal))return false;

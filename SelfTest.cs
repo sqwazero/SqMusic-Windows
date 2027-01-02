@@ -32,7 +32,7 @@ internal static class SelfTest
         var lyrics=Lyrics.Parse("[offset:100]\n[00:02.00][00:05.50]Demo\n[00:03.00]Second");
         Check(lyrics.Timed&&lyrics.Lines.Count==3&&Math.Abs(lyrics.Lines[0].Seconds-2.1)<.01&&Lyrics.ActiveIndex(lyrics.Lines,3.2)==1&&Lyrics.ActiveIndex(lyrics.Lines,0)==-1,"LRC timestamps, offsets, active line");
         Check(!Lyrics.Parse("First line\nSecond line").Timed,"Plain text lyrics");
-        Check(old.Theme=="Аметист"&&old.Visualizer&&old.Animations,"0.3 appearance default compatibility");
+        Check(old.Theme=="Персик"&&old.Visualizer&&old.Animations,"5.0 peach default for unthemed libraries");
         old.Theme="Океан";old.Visualizer=false;old.Tracks[0].LyricsPath="demo.lrc";
         var newer=JsonSerializer.Deserialize<LibraryState>(JsonSerializer.Serialize(old))!;
         Check(newer.Theme=="Океан"&&!newer.Visualizer&&newer.Tracks[0].LyricsPath=="demo.lrc","Appearance and lyric path roundtrip");
@@ -236,9 +236,30 @@ internal static class SelfTest
         Check(secondary.MaxPosition.X==40&&secondary.MaxPosition.Y==0&&secondary.MaxSize.X==1880&&secondary.MaxSize.Y==1040,"Maximized bounds respect secondary monitor and taskbar");
         var small=WindowBounds.Fit(new System.Windows.Rect(200,20,1220,760),new System.Windows.Rect(0,0,800,540),880,540);
         Check(small.Width==800&&small.Height==540&&small.Left==0&&small.Top==0,"Work area fits screens smaller than default minimum");
-        Check(ThemeService.Names.Length==9&&ThemeService.Names.Select(ThemeService.Preset).Distinct().Count()==9,"Nine distinct themes");
+        Check(ThemeService.Names.Length==10&&ThemeService.Names.Select(ThemeService.Preset).Distinct().Count()==10,"Ten distinct themes");
         Check(ThemeService.GlassOpacity(0)==1&&Math.Abs(ThemeService.GlassOpacity(100)-.8)<.001&&ThemeService.GlassOpacity(-1)==1,"Glass opacity is bounded");
         var defaults=new LibraryState();Check(defaults.GlassAmount==35&&defaults.MiniOpacity==88&&defaults.AnimationMs==180,"Appearance defaults");
+        var cache=new ArtworkCache();var ca=new Track{Title="A"};var cb=new Track{Title="B"};var cc=new Track{Title="C"};
+        cache.Remember(ca,null,2);cache.Remember(cb,null,2);cache.Touch(ca);cache.Remember(cc,null,2);
+        Check(cache.Count==2&&ca.ArtworkLoaded&&cc.ArtworkLoaded&&!cb.ArtworkLoaded,"LRU cache bounds and negative entries");
+        cache.Trim(1);Check(cache.Count==1&&!ca.ArtworkLoaded,"LRU economizes when budget changes");
+        var notifications=new List<string?>();ca.PropertyChanged+=(_,e)=>notifications.Add(e.PropertyName);
+        ca.Title="Новый";ca.Favorite=true;Check(ca.TitleLabel=="Новый"&&notifications.Contains("TitleLabel")&&notifications.Contains("FavoriteMark"),"Live row property notifications");
+        Check(LibrarySearch.Filter([ca],"новый").Single()==ca,"Search cache populated");ca.Title="Другой";
+        Check(!LibrarySearch.Filter([ca],"новый").Any()&&LibrarySearch.Filter([ca],"другой").Single()==ca,"Search cache invalidates when metadata changes");
+        var snapshotSource=new LibraryState{Tracks=[ca],Playlists=[new Playlist{Name="A",Paths=["a.mp3"]}],Gains=[1,2],EqPresets=[new EqPreset("Preset",[1])]};
+        var snapshot=snapshotSource.Snapshot();ca.Title="Заменён";snapshotSource.Playlists[0].Paths.Clear();snapshotSource.Gains[0]=9;snapshotSource.EqPresets[0].Gains[0]=9;
+        Check(snapshot.Tracks[0].Title=="Другой"&&snapshot.Playlists[0].Paths.Count==1&&snapshot.Gains[0]==1&&snapshot.EqPresets[0].Gains[0]==1,"Persistence snapshot isolates mutable state");
+        string writerFolder=Path.Combine(Path.GetTempPath(),"SqMusic-writer-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(writerFolder);
+        try
+        {
+            string writerPath=Path.Combine(writerFolder,"state.json");var writer=new StateWriter(writerPath);
+            for(int i=0;i<20;i++){snapshotSource.Volume=i/20d;writer.Enqueue(snapshotSource.Snapshot());}
+            Check(writer.Flush()==null&&Math.Abs(LibraryState.LoadFrom(writerPath).Volume-.95)<.0001,"Single writer flush preserves newest state");
+        }finally{Directory.Delete(writerFolder,true);}
+        watch.Restart();LibrarySearch.Filter(large,"artist 42").Count();long cold=watch.ElapsedMilliseconds;
+        watch.Restart();for(int i=0;i<10;i++)LibrarySearch.Filter(large,"artist 42").Count();
+        passed.Add($"PERF 10,000 track cached search x10: {watch.ElapsedMilliseconds} ms (first query: {cold} ms)");
         var warm=System.Windows.Media.Color.FromRgb(170,70,20);var neutral=ThemeService.SurfaceSeed(warm,0);var vivid=ThemeService.SurfaceSeed(warm,2);
         Check(neutral.R-neutral.B<vivid.R-vivid.B,"Neutral background reduces warm artwork tint");
         Check(ThemeService.Contrast(ThemeService.Accent(warm),ThemeService.AccentInk(ThemeService.Accent(warm)))>=4.5,"Accent label has sufficient contrast");

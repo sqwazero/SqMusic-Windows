@@ -4,9 +4,10 @@ using System.Windows.Media.Imaging;
 namespace SqMusic;
 public static class ThemeService
 {
-    public static readonly string[] Names=["Аметист","Океан","Янтарь","Графит","Розовый кварц","Мята","Лёд","Закат","Обсидиан"];
+    public static readonly string[] Names=["Персик","Аметист","Океан","Янтарь","Графит","Розовый кварц","Мята","Лёд","Закат","Обсидиан"];
     public static Color Preset(string? theme)=>theme switch
     {
+        "Персик"=>Color.FromRgb(255,131,92),
         "Мята"=>Color.FromRgb(58,175,144),
         "Лёд"=>Color.FromRgb(103,173,228),
         "Закат"=>Color.FromRgb(220,108,88),
@@ -73,5 +74,16 @@ public static class ThemeService
         resources["GlassEdge"]=new LinearGradientBrush(Blend(surface,light?Colors.Black:Colors.White,light ? .16 : .22),Blend(surface,surfaceSeed,.07),105);
         resources["FocusGradient"]=Glass(Blend(surface,surfaceSeed,(light ? .12:.25)*wash),surface,25);
         resources["CoverGradient"]=new LinearGradientBrush(Blend(baseColor,surfaceSeed,(light ? .29:.65)*wash),Blend(baseColor,surfaceSeed,(light ? .10:.19)*wash),45);
+        if(theme=="Персик"&&!auto&&!light)
+        {
+            Color R(byte r,byte g,byte b)=>Color.FromRgb(r,g,b);
+            Brush("Accent",R(255,169,143));Brush("AccentText",R(29,13,13));
+            Brush("Ink",R(250,246,247));Brush("Muted",R(201,188,194));Brush("Edge",R(57,47,54));
+            Brush("Input",R(32,27,32));Brush("Raised",R(35,30,36));Brush("Hover",R(42,32,38));
+            resources["Ambient"]=new LinearGradientBrush(R(16,14,19),R(18,16,24),85);
+            resources["Selection"]=new LinearGradientBrush(R(99,55,49),R(60,37,42),6);
+            resources["PanelGradient"]=Glass(R(42,29,32),R(17,16,21),84);
+            resources["PlayerGradient"]=Glass(R(39,31,34),R(23,21,28),12);
+        }
     }
 }
